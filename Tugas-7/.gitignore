@@ -1,0 +1,32 @@
+# Dependencies
+vendor/
+node_modules/
+
+# Environment & local databases
+.env
+*.sqlite
+*.sqlite3
+*.db
+
+# CodeIgniter writable runtime files
+*/writable/cache/*
+!*/writable/cache/index.html
+!*/writable/cache/.gitkeep
+*/writable/logs/*
+!*/writable/logs/index.html
+!*/writable/logs/.gitkeep
+*/writable/session/*
+!*/writable/session/index.html
+!*/writable/session/.gitkeep
+*/writable/debugbar/*
+!*/writable/debugbar/.gitkeep
+*/writable/uploads/*
+!*/writable/uploads/index.html
+!*/writable/uploads/.gitkeep
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
