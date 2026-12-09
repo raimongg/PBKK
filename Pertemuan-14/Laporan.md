@@ -5,8 +5,9 @@
 | --- | --- |
 | **Mata Kuliah** | Pemrograman Berbasis Kerangka Kerja (PBKK) |
 | **Topik** | Pertemuan 14 — Pengembangan Aplikasi Pendaftaran konser TIKETIN |
-| **Nama** | Raihan Rasyid Ramadhan |
-| **NRP** | 5025241224 |
+| **Nama** | Raihan Rasyid Ramadhan : 5025241224 |
+| **Nama** | Muhammad Daffa Ramadhan : 5025241216 |
+
 | **Kelas** | PBKK D |
 | **Environment** | PHP `8.5.13` · Composer `2.11.3` · CodeIgniter `4.7.6` · SQLite3 / MySQLi |
 
