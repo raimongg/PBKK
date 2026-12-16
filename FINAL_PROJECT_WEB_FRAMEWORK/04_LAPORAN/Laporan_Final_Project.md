@@ -4,10 +4,11 @@
 > **Catatan:** Silakan sesuaikan identitas di bawah ini (Nama, NIM, Kelas, Dosen Pengampu, dan Institusi) sebelum pengumpulan akhir.
 
 - **Tema Aplikasi**: ManganRek (FOODORDER) - Aplikasi Pemesanan Makanan Online & Reservasi Meja
-- **Mata Kuliah**: Web Framework (Project Based Learning / PBL)
-- **Disusun Oleh**: [Nama Mahasiswa / Anggota Kelompok] ([NIM])
-- **Kelas / Program Studi**: [Kelas / Program Studi]
-- **Dosen Pengampu**: [Nama Dosen Pengampu]
+- **Mata Kuliah**: PBKK
+- **Disusun Oleh**: Raihan Rasyid Ramadhan | 5025241224
+- **Disusun Oleh**: Muhammad Daffa Ramadhan | 5025241216
+- **Disusun Oleh**: Bima Novrifa Ananditya | 5025241194
+- **Kelas / Program Studi**: D
 - **Tahun**: 2026
 
 ---
