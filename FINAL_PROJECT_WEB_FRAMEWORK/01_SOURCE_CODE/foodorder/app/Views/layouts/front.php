@@ -23,7 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
-  <link href="<?= base_url('assets/css/foodorder.css') ?>" rel="stylesheet">
+  <link href="<?= base_url('assets/css/foodorder.css?v=20261216b') ?>" rel="stylesheet">
 </head>
 <?php
   $isLoggedIn  = (bool) session()->get('isLoggedIn');
@@ -235,7 +235,7 @@
 <div id="foToastStack" class="fo-toast-stack" aria-live="polite" aria-atomic="true"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="<?= base_url('assets/js/foodorder.js') ?>"></script>
+<script src="<?= base_url('assets/js/foodorder.js?v=20261216') ?>"></script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

@@ -1,0 +1,34 @@
+# OS & Editor Junk
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.lnk
+.vscode/
+.idea/
+*.sublime-*
+
+# Sensitive Environment Files (gunakan .env.example sebagai template)
+.env
+01_SOURCE_CODE/foodorder/.env
+
+# Composer Dependencies & Build / Test Cache
+vendor/
+01_SOURCE_CODE/foodorder/vendor/
+01_SOURCE_CODE/foodorder/build/
+01_SOURCE_CODE/foodorder/phpunit.xml
+
+# CodeIgniter Runtime Writable Files
+01_SOURCE_CODE/foodorder/writable/cache/*
+!01_SOURCE_CODE/foodorder/writable/cache/index.html
+01_SOURCE_CODE/foodorder/writable/logs/*
+!01_SOURCE_CODE/foodorder/writable/logs/index.html
+01_SOURCE_CODE/foodorder/writable/session/*
+!01_SOURCE_CODE/foodorder/writable/session/index.html
+01_SOURCE_CODE/foodorder/writable/debugbar/*
+!01_SOURCE_CODE/foodorder/writable/debugbar/index.html
+01_SOURCE_CODE/foodorder/writable/uploads/*
+!01_SOURCE_CODE/foodorder/writable/uploads/index.html
+
+# Temporary Deployment Archives
+*.zip
+php_errors.log

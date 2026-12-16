@@ -101,12 +101,12 @@
                 <span class="small fo-mono text-dark fw-semibold ms-1"><i class="ti ti-star-filled fo-star"></i> <?= $bs['rating_avg'] ?></span>
               <?php endif; ?>
             </div>
-            <a href="<?= esc($bs['detail_url']) ?>" data-quickview="<?= (int) $bs['id'] ?>" class="fw-bold text-dark text-decoration-none d-block text-truncate small">
+            <a href="<?= esc($bs['detail_url']) ?>" data-quickview="<?= (int) $bs['id'] ?>" class="fw-bold text-dark text-decoration-none d-block text-truncate small" title="<?= esc($bs['nama_menu']) ?>">
               <?= esc($bs['nama_menu']) ?>
             </a>
-            <div class="d-flex align-items-center justify-content-between mt-2">
-              <span class="fo-mono fw-bold text-brand small"><?= format_rupiah($bs['harga']) ?></span>
-              <div data-card-action="<?= (int) $bs['id'] ?>" data-stok="<?= (int) $bs['stok'] ?>">
+            <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
+              <span class="fo-mono fw-bold text-brand small text-nowrap"><?= format_rupiah($bs['harga']) ?></span>
+              <div class="flex-shrink-0" data-card-action="<?= (int) $bs['id'] ?>" data-stok="<?= (int) $bs['stok'] ?>">
                 <?php if ($bsSoldOut): ?>
                   <button type="button" class="btn btn-sm btn-ghost" disabled>Habis</button>
                 <?php elseif (session()->get('isLoggedIn') && session()->get('user_role') === 'customer'): ?>

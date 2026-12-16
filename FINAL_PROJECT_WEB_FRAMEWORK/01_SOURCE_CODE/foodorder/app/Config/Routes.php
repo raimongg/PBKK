@@ -14,6 +14,12 @@ $routes->get('booking', 'BookingController::index');
 $routes->post('booking', 'BookingController::store');
 $routes->post('booking/(:num)/cancel', 'BookingController::cancel/$1', ['filter' => 'auth']);
 
+// Payment Gateway Midtrans (Booking DP Publik/Customer & Webhook Notifikasi)
+$routes->post('payment/booking/(:num)/token', 'PaymentController::bookingToken/$1');
+$routes->post('payment/booking/(:num)/check', 'PaymentController::checkBookingStatus/$1');
+$routes->post('payment/booking/(:num)/demo-pay', 'PaymentController::demoPayBooking/$1');
+$routes->post('payment/midtrans/notification', 'PaymentController::midtransNotification');
+
 // Authentication Routes (Guest Only)
 $routes->group('', ['filter' => 'guest'], static function (RouteCollection $routes) {
     $routes->get('login', 'AuthController::login');
@@ -47,10 +53,13 @@ $routes->group('', ['filter' => ['auth', 'role:customer']], static function (Rou
 
     $routes->get('orders', 'OrderController::history');
     $routes->get('orders/(:num)', 'OrderController::show/$1');
-    $routes->get('orders/(:num)/payment', 'OrderController::payment/$1');
-    $routes->post('orders/(:num)/confirm-payment', 'OrderController::confirmPayment/$1');
     $routes->post('orders/(:num)/cancel', 'OrderController::cancel/$1');
     $routes->post('orders/(:num)/reorder', 'OrderController::reorder/$1');
+
+    // Payment Gateway Midtrans (Pesanan Customer)
+    $routes->post('payment/order/(:num)/token', 'PaymentController::orderToken/$1');
+    $routes->post('payment/order/(:num)/check', 'PaymentController::checkOrderStatus/$1');
+    $routes->post('payment/order/(:num)/demo-pay', 'PaymentController::demoPayOrder/$1');
 });
 
 // Backoffice Routes (Admin & Kasir)

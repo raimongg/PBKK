@@ -829,88 +829,439 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // -------------------------------------------------------------------------
-  // 10. Halaman Pembayaran: Copy Nominal/Rekening, QRIS Canvas, E-Wallet, Timer
+  // 10. Payment Gateway Controller (Midtrans Snap & Interactive Demo Modal)
   // -------------------------------------------------------------------------
-  document.querySelectorAll('[data-copy-text]').forEach((btn) => {
-    btn.addEventListener('click', function () {
-      const val = btn.getAttribute('data-copy-text') || '';
-      const label = btn.getAttribute('data-copy-label') || 'Teks';
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(val).catch(() => {});
-      }
-      window.foToast(label + ' disalin: ' + val, 'success');
-    });
-  });
+  const checkoutPayHint = document.getElementById('checkoutPayHint');
+  const payMethodRadios = document.querySelectorAll('input[name="metode_pembayaran"]');
+  if (checkoutPayHint && payMethodRadios.length > 0) {
+    const payHints = {
+      qris: 'Popup kode <strong>QRIS</strong> akan langsung muncul setelah Anda menekan tombol <strong>Buat Pesanan</strong>.',
+      transfer: 'Pilihan <strong>Virtual Account</strong> (BCA, BNI, BRI, Mandiri, Permata, CIMB) akan muncul setelah pesanan dibuat.',
+      ewallet: 'Pilihan <strong>E-Wallet</strong> (GoPay, ShopeePay, DANA, OVO) akan muncul setelah pesanan dibuat.',
+      tunai: 'Pembayaran dilakukan secara <strong>Tunai</strong> di kasir restoran atau langsung ke kurir (COD) saat pesanan tiba.',
+    };
+    const updatePayHint = () => {
+      const val = document.querySelector('input[name="metode_pembayaran"]:checked')?.value || 'qris';
+      const span = checkoutPayHint.querySelector('span');
+      if (span && payHints[val]) span.innerHTML = payHints[val];
+    };
+    payMethodRadios.forEach((r) => r.addEventListener('change', updatePayHint));
+    updatePayHint();
+  }
 
-  document.querySelectorAll('[data-ewallet-provider]').forEach((btn) => {
-    btn.addEventListener('click', function () {
-      const provider = btn.getAttribute('data-ewallet-provider') || 'GoPay';
-      document.querySelectorAll('[data-ewallet-provider]').forEach((b) => b.classList.toggle('active', b === btn));
-      const lbl = document.getElementById('ewalletProviderLabel');
-      const step = document.getElementById('ewalletStepApp');
-      if (lbl) lbl.textContent = provider;
-      if (step) step.textContent = provider;
-    });
-  });
+  // ---- Interactive Demo Gateway Modal Helpers ----
+  const demoModalEl = document.getElementById('demoPaymentModal');
+  let demoModalInstance = null;
+  let demoTimerInterval = null;
+  let demoState = {
+    kind: 'order',
+    targetId: 0,
+    code: '',
+    ref: '',
+    amount: 0,
+    tab: 'qris',
+    bank: 'bca_va',
+    wallet: 'gopay',
+    phone: '081200000000',
+    qrisPayload: '',
+  };
 
-  const qrisCanvas = document.getElementById('qrisCanvas');
-  if (qrisCanvas && qrisCanvas.getContext) {
-    const ctx = qrisCanvas.getContext('2d');
-    const seedStr = qrisCanvas.getAttribute('data-qr-seed') || 'MANGANREK';
-    const size = 25;
-    const cell = Math.floor(qrisCanvas.width / size);
-    let hash = 2166136261;
-    for (let i = 0; i < seedStr.length; i++) {
-      hash ^= seedStr.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
+  const DEMO_BANKS = {
+    bca_va:     { label: 'BCA Virtual Account',        prefix: '3901',  isMandiri: false },
+    bni_va:     { label: 'BNI Virtual Account',        prefix: '8808',  isMandiri: false },
+    bri_va:     { label: 'BRI Virtual Account (BRIVA)', prefix: '26215', isMandiri: false },
+    echannel:   { label: 'Mandiri Bill Payment',       prefix: '89012', isMandiri: true  },
+    permata_va: { label: 'Permata Virtual Account',    prefix: '8528',  isMandiri: false },
+    cimb_va:    { label: 'CIMB Niaga Virtual Account', prefix: '8059',  isMandiri: false },
+  };
+
+  const DEMO_WALLETS = {
+    gopay:     { label: 'GoPay',     prefix: 'GOPAY' },
+    shopeepay: { label: 'ShopeePay', prefix: 'SHOPEEPAY' },
+    dana:      { label: 'DANA',      prefix: 'DANA' },
+    ovo:       { label: 'OVO',       prefix: 'OVO' },
+  };
+
+  function buildQrSvg(text) {
+    // 1. Gunakan qrcode-generator (ISO/IEC 18004 QR asli & scannable) jika tersedia
+    if (typeof window.qrcode === 'function') {
+      try {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(text);
+        qr.make();
+        return qr.createSvgTag(6, 0);
+      } catch (e) {}
     }
 
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, qrisCanvas.width, qrisCanvas.height);
-    ctx.fillStyle = '#141a16';
-
-    const drawFinder = (ox, oy) => {
-      for (let r = 0; r < 7; r++) {
-        for (let c = 0; c < 7; c++) {
-          const border = r === 0 || r === 6 || c === 0 || c === 6;
-          const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          if (border || center) {
-            ctx.fillRect((ox + c) * cell, (oy + r) * cell, cell, cell);
-          }
-        }
-      }
+    // 2. Fallback SVG deterministik offline agar QR tetap tampil rapi tanpa koneksi CDN
+    const size = 25;
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const isFinder = (r, c) =>
+      (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
+    const inFinderDark = (r, c) => {
+      const lr = r < 7 ? r : r - (size - 7);
+      const lc = c < 7 ? c : c - (size - 7);
+      return lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
     };
 
-    drawFinder(0, 0);
-    drawFinder(size - 7, 0);
-    drawFinder(0, size - 7);
-
-    let state = hash >>> 0;
+    let rects = '';
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
-        const inFinder =
-          (r < 8 && c < 8) ||
-          (r < 8 && c >= size - 8) ||
-          (r >= size - 8 && c < 8);
-        if (inFinder) continue;
-        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-        if ((state & 1) === 1) {
-          ctx.fillRect(c * cell, r * cell, cell, cell);
+        let dark = false;
+        if (isFinder(r, c)) {
+          dark = inFinderDark(r, c);
+        } else {
+          const seed = Math.imul(hash ^ ((r + 1) * 374761393 + (c + 1) * 668265263), 1274126177);
+          dark = ((seed >>> 24) & 1) === 1;
         }
+        if (dark) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#141a16"/>`;
+      }
+    }
+    return `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#ffffff"/>${rects}</svg>`;
+  }
+
+  function computeDemoVaNumber(bankCode, phone, targetId) {
+    const meta = DEMO_BANKS[bankCode] || DEMO_BANKS.bca_va;
+    const digits = String(phone || '').replace(/\D/g, '');
+    const suffix = (digits.length >= 8 ? digits.slice(-8) : String(10000000 + targetId * 137)).padStart(8, '0');
+    const orderTail = String(targetId).padStart(3, '0').slice(-3);
+    return meta.prefix + suffix + orderTail;
+  }
+
+  function getActiveDemoChannel() {
+    if (demoState.tab === 'transfer') return demoState.bank;
+    if (demoState.tab === 'ewallet') return demoState.wallet;
+    return 'qris';
+  }
+
+  function getActiveDemoChannelLabel() {
+    if (demoState.tab === 'transfer') return (DEMO_BANKS[demoState.bank] || DEMO_BANKS.bca_va).label;
+    if (demoState.tab === 'ewallet') return (DEMO_WALLETS[demoState.wallet] || DEMO_WALLETS.gopay).label;
+    return 'QRIS';
+  }
+
+  function renderDemoModalView() {
+    if (!demoModalEl) return;
+
+    document.getElementById('demoPaySubtitle').textContent = `${demoState.summaryTitle || demoState.code} • ${demoState.ref}`;
+    document.getElementById('demoPayAmount').textContent = formatRupiah(demoState.amount);
+
+    // Sync tab active state
+    demoModalEl.querySelectorAll('[data-demo-tab]').forEach((t) => {
+      t.classList.toggle('is-active', t.getAttribute('data-demo-tab') === demoState.tab);
+    });
+
+    // Show/hide panels
+    document.getElementById('demoPanelQris')?.classList.toggle('d-none', demoState.tab !== 'qris');
+    document.getElementById('demoPanelTransfer')?.classList.toggle('d-none', demoState.tab !== 'transfer');
+    document.getElementById('demoPanelEwallet')?.classList.toggle('d-none', demoState.tab !== 'ewallet');
+    document.getElementById('demoPanelSuccess')?.classList.add('d-none');
+    document.getElementById('demoPayActions')?.classList.remove('d-none');
+
+    // 1. Render QRIS
+    const qrisCanvas = document.getElementById('demoQrisCanvas');
+    if (qrisCanvas) {
+      qrisCanvas.innerHTML = buildQrSvg(demoState.qrisPayload || `QRIS|MANGANREK|${demoState.ref}|${demoState.amount}`);
+    }
+
+    // 2. Render Transfer Bank VA
+    const bankMeta = DEMO_BANKS[demoState.bank] || DEMO_BANKS.bca_va;
+    demoModalEl.querySelectorAll('[data-demo-bank]').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-demo-bank') === demoState.bank);
+    });
+    const vaBankLabel = document.getElementById('demoVaBankLabel');
+    const vaNumEl = document.getElementById('demoVaNumber');
+    const mandiriRow = document.getElementById('demoMandiriBillerRow');
+    const vaCaption = document.getElementById('demoVaNumberCaption');
+    if (vaBankLabel) vaBankLabel.textContent = bankMeta.label;
+    if (vaNumEl) vaNumEl.textContent = computeDemoVaNumber(demoState.bank, demoState.phone, demoState.targetId);
+    if (mandiriRow) mandiriRow.classList.toggle('d-none', !bankMeta.isMandiri);
+    if (vaCaption) vaCaption.textContent = bankMeta.isMandiri ? 'Kode Bayar (Bill Key)' : 'Nomor Virtual Account';
+
+    // 3. Render E-Wallet
+    const walletMeta = DEMO_WALLETS[demoState.wallet] || DEMO_WALLETS.gopay;
+    demoModalEl.querySelectorAll('[data-demo-wallet]').forEach((w) => {
+      w.classList.toggle('is-active', w.getAttribute('data-demo-wallet') === demoState.wallet);
+    });
+    const wLabel = document.getElementById('demoWalletLabel');
+    const wInline = document.getElementById('demoWalletNameInline');
+    const wPhone = document.getElementById('demoWalletPhone');
+    const wQr = document.getElementById('demoWalletQrCanvas');
+    if (wLabel) wLabel.textContent = `Bayar dengan ${walletMeta.label}`;
+    if (wInline) wInline.textContent = walletMeta.label;
+    if (wPhone) wPhone.textContent = demoState.phone || '081200000000';
+    if (wQr) {
+      wQr.innerHTML = buildQrSvg(`${walletMeta.prefix}://pay?merchant=MANGANREK&ref=${demoState.ref}&amount=${demoState.amount}`);
+    }
+
+    // Update confirm button label
+    const confirmLabel = document.getElementById('btnDemoConfirmLabel');
+    if (confirmLabel) {
+      confirmLabel.textContent = `Simulasi Bayar Berhasil (${getActiveDemoChannelLabel()})`;
+    }
+  }
+
+  function startDemoCountdown(seconds = 900) {
+    if (demoTimerInterval) clearInterval(demoTimerInterval);
+    let remaining = seconds;
+    const timerEl = document.getElementById('demoPayTimer');
+    const tick = () => {
+      if (!timerEl) return;
+      const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const s = String(remaining % 60).padStart(2, '0');
+      timerEl.innerHTML = `<i class="ti ti-clock"></i>${m}:${s}`;
+      if (remaining > 0) remaining--;
+    };
+    tick();
+    demoTimerInterval = setInterval(tick, 1000);
+  }
+
+  function openDemoPaymentModal(paymentData) {
+    if (!demoModalEl) {
+      window.foToast('Komponen modal pembayaran demo tidak ditemukan.', 'error');
+      return;
+    }
+
+    const method = ['qris', 'transfer', 'ewallet'].includes(paymentData.method) ? paymentData.method : 'qris';
+    demoState = {
+      kind: paymentData.kind || 'order',
+      targetId: Number(paymentData.targetId || 0),
+      code: paymentData.code || '',
+      ref: paymentData.ref || '',
+      amount: Number(paymentData.amount || 0),
+      summaryTitle: paymentData.summaryTitle || '',
+      tab: method,
+      bank: demoState.bank || 'bca_va',
+      wallet: demoState.wallet || 'gopay',
+      phone: paymentData.customerPhone || '081200000000',
+      qrisPayload: paymentData.qrisPayload || '',
+    };
+
+    renderDemoModalView();
+    startDemoCountdown(900);
+
+    if (!demoModalInstance && typeof bootstrap !== 'undefined') {
+      demoModalInstance = new bootstrap.Modal(demoModalEl);
+      demoModalEl.addEventListener('hidden.bs.modal', () => {
+        if (demoTimerInterval) clearInterval(demoTimerInterval);
+      });
+    }
+    if (demoModalInstance) demoModalInstance.show();
+  }
+
+  if (demoModalEl) {
+    demoModalEl.querySelectorAll('[data-demo-tab]').forEach((btn) => {
+      btn.addEventListener('click', function () {
+        demoState.tab = btn.getAttribute('data-demo-tab') || 'qris';
+        renderDemoModalView();
+      });
+    });
+
+    demoModalEl.querySelectorAll('[data-demo-bank]').forEach((btn) => {
+      btn.addEventListener('click', function () {
+        demoState.bank = btn.getAttribute('data-demo-bank') || 'bca_va';
+        renderDemoModalView();
+      });
+    });
+
+    demoModalEl.querySelectorAll('[data-demo-wallet]').forEach((btn) => {
+      btn.addEventListener('click', function () {
+        demoState.wallet = btn.getAttribute('data-demo-wallet') || 'gopay';
+        renderDemoModalView();
+      });
+    });
+
+    document.getElementById('btnCopyDemoVa')?.addEventListener('click', function () {
+      const vaText = document.getElementById('demoVaNumber')?.textContent?.trim() || '';
+      if (!vaText) return;
+      if (navigator.clipboard) navigator.clipboard.writeText(vaText).catch(() => {});
+      window.foToast('Nomor VA ' + vaText + ' disalin.', 'success');
+    });
+
+    document.getElementById('btnDemoConfirmPay')?.addEventListener('click', async function () {
+      const btn = this;
+      const origHtml = btn.innerHTML;
+      const channel = getActiveDemoChannel();
+      const endpoint = demoState.kind === 'booking'
+        ? `payment/booking/${demoState.targetId}/demo-pay`
+        : `payment/order/${demoState.targetId}/demo-pay`;
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="ti ti-loader-2"></i><span>Memverifikasi Pembayaran...</span>';
+
+      try {
+        const { ok, data } = await postAjax(endpoint, { channel });
+        if (ok && data.paid) {
+          if (demoTimerInterval) clearInterval(demoTimerInterval);
+          document.getElementById('demoPanelQris')?.classList.add('d-none');
+          document.getElementById('demoPanelTransfer')?.classList.add('d-none');
+          document.getElementById('demoPanelEwallet')?.classList.add('d-none');
+          document.getElementById('demoPayActions')?.classList.add('d-none');
+          document.getElementById('demoPanelSuccess')?.classList.remove('d-none');
+
+          const descEl = document.getElementById('demoSuccessDesc');
+          const refEl = document.getElementById('demoSuccessRef');
+          if (descEl) descEl.textContent = data.message || 'Pembayaran berhasil terverifikasi LUNAS.';
+          if (refEl) refEl.textContent = 'Ref: ' + (data.ref || demoState.ref);
+
+          window.foToast(data.message || 'Pembayaran LUNAS!', 'success');
+          setTimeout(() => window.location.reload(), 1200);
+        } else {
+          window.foToast(data.message || 'Gagal memproses simulasi pembayaran.', 'error');
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      } catch (err) {
+        window.foToast('Koneksi bermasalah saat verifikasi pembayaran.', 'error');
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    });
+  }
+
+  async function syncMidtransStatus(kind, targetId, silent = false) {
+    const endpoint = kind === 'booking'
+      ? `payment/booking/${targetId}/check`
+      : `payment/order/${targetId}/check`;
+    const feedbackEl = document.getElementById('paymentStatusFeedback');
+
+    try {
+      const { ok, data } = await postAjax(endpoint, {});
+      if (feedbackEl && data.message) {
+        feedbackEl.className = 'small mb-2 ' + (data.paid ? 'text-success fw-semibold' : (ok ? 'text-muted' : 'text-danger'));
+        feedbackEl.textContent = data.message;
+      }
+      if (!silent && data.message) {
+        window.foToast(data.message, data.paid ? 'success' : (ok ? 'success' : 'error'));
+      }
+      if (data.paid) {
+        setTimeout(() => window.location.reload(), 900);
+      }
+      return data;
+    } catch (err) {
+      if (!silent) window.foToast('Gagal memeriksa status pembayaran.', 'error');
+      return { ok: false, paid: false };
+    }
+  }
+
+  async function launchMidtransSnap(kind, targetId, extraData = {}, triggerBtn = null) {
+    const endpoint = kind === 'booking'
+      ? `payment/booking/${targetId}/token`
+      : `payment/order/${targetId}/token`;
+    const originalHtml = triggerBtn ? triggerBtn.innerHTML : null;
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.innerHTML = '<i class="ti ti-loader-2"></i><span>Memuat Pembayaran...</span>';
+    }
+
+    try {
+      const { ok, data } = await postAjax(endpoint, extraData);
+
+      if (!ok) {
+        window.foToast(data.message || 'Gagal memulai sesi pembayaran.', 'error');
+        return;
+      }
+
+      if (data.paid || data.isCash) {
+        window.foToast(data.message || 'Pembayaran diperbarui.', 'success');
+        setTimeout(() => window.location.reload(), 700);
+        return;
+      }
+
+      // Mode Demo: buka Interactive Payment Gateway Modal (QRIS / VA / E-Wallet)
+      if (data.demo && data.payment) {
+        openDemoPaymentModal(data.payment);
+        return;
+      }
+
+      if (!data.token) {
+        window.foToast('Token pembayaran Midtrans tidak diterima.', 'error');
+        return;
+      }
+
+      if (typeof window.snap !== 'undefined' && typeof window.snap.pay === 'function') {
+        window.snap.pay(data.token, {
+          onSuccess: function () {
+            window.foToast('Pembayaran berhasil! Menyinkronkan status...', 'success');
+            syncMidtransStatus(kind, targetId, true).then((res) => {
+              if (!res.paid) setTimeout(() => window.location.reload(), 1200);
+            });
+          },
+          onPending: function () {
+            window.foToast('Kode pembayaran dibuat. Selesaikan pembayaran lalu klik Cek Status.', 'success');
+            syncMidtransStatus(kind, targetId, true);
+          },
+          onError: function () {
+            window.foToast('Pembayaran gagal diproses. Anda dapat mencoba lagi.', 'error');
+          },
+          onClose: function () {
+            syncMidtransStatus(kind, targetId, true);
+          },
+        });
+      } else if (data.redirect_url) {
+        window.open(data.redirect_url, '_blank', 'noopener');
+      } else {
+        window.foToast('Script Midtrans Snap belum termuat. Periksa koneksi internet Anda.', 'error');
+      }
+    } catch (err) {
+      window.foToast('Gagal menghubungi server pembayaran.', 'error');
+    } finally {
+      if (triggerBtn && originalHtml !== null) {
+        triggerBtn.disabled = false;
+        triggerBtn.innerHTML = originalHtml;
       }
     }
   }
 
-  const countdownEl = document.getElementById('paymentCountdown');
-  if (countdownEl) {
-    let remaining = Number(countdownEl.getAttribute('data-minutes') || 15) * 60;
-    const tick = () => {
-      const m = String(Math.floor(remaining / 60)).padStart(2, '0');
-      const s = String(remaining % 60).padStart(2, '0');
-      countdownEl.textContent = m + ':' + s;
-      if (remaining > 0) remaining -= 1;
-    };
-    tick();
-    setInterval(tick, 1000);
+  document.addEventListener('click', function (e) {
+    const payBtn = e.target.closest('[data-midtrans-pay]');
+    if (payBtn) {
+      e.preventDefault();
+      const kind = payBtn.getAttribute('data-midtrans-pay');
+      const targetId = Number(payBtn.getAttribute('data-target-id'));
+      launchMidtransSnap(kind, targetId, {}, payBtn);
+      return;
+    }
+
+    const checkBtn = e.target.closest('[data-midtrans-check]');
+    if (checkBtn) {
+      e.preventDefault();
+      const kind = checkBtn.getAttribute('data-midtrans-check');
+      const targetId = Number(checkBtn.getAttribute('data-target-id'));
+      const originalHtml = checkBtn.innerHTML;
+      checkBtn.disabled = true;
+      checkBtn.innerHTML = '<i class="ti ti-loader-2"></i><span>Memeriksa...</span>';
+      syncMidtransStatus(kind, targetId, false).finally(() => {
+        checkBtn.disabled = false;
+        checkBtn.innerHTML = originalHtml;
+      });
+      return;
+    }
+
+    const switchBtn = e.target.closest('[data-midtrans-switch]');
+    if (switchBtn) {
+      e.preventDefault();
+      const kind = switchBtn.getAttribute('data-midtrans-switch');
+      const targetId = Number(switchBtn.getAttribute('data-target-id'));
+      const selectId = switchBtn.getAttribute('data-select-id');
+      const methodVal = document.getElementById(selectId)?.value || '';
+      if (!methodVal) return;
+      const fieldName = kind === 'booking' ? 'metode_dp' : 'metode_pembayaran';
+      launchMidtransSnap(kind, targetId, { [fieldName]: methodVal }, switchBtn);
+    }
+  });
+
+  // Auto-buka popup pembayaran tepat setelah checkout / booking (baik Mode Demo maupun Midtrans Snap)
+  const autoPayBtn = document.querySelector('[data-midtrans-pay][data-auto-pay="1"]');
+  if (autoPayBtn) {
+    setTimeout(() => {
+      if (demoModalEl || typeof window.snap !== 'undefined') {
+        autoPayBtn.click();
+      }
+    }, 350);
   }
 });

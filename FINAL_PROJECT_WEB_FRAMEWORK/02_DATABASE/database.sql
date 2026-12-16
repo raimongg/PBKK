@@ -216,7 +216,8 @@ INSERT INTO `migrations` VALUES
 (6,'2026-12-01-000006','App\\Database\\Migrations\\CreateOrderItemsTable','default','App',1797223050,1),
 (7,'2026-12-09-000007','App\\Database\\Migrations\\AddStorefrontEnhancements','default','App',1797223051,1),
 (8,'2026-12-10-000008','App\\Database\\Migrations\\CreateReservationsTable','default','App',1797223051,1),
-(9,'2026-12-14-000009','App\\Database\\Migrations\\AddDpToReservations','default','App',1797223051,1);
+(9,'2026-12-14-000009','App\\Database\\Migrations\\AddDpToReservations','default','App',1797223051,1),
+(10,'2026-12-16-000010','App\\Database\\Migrations\\AddMidtransPaymentColumns','default','App',1797385200,2);
 /*!40000 ALTER TABLE `migrations` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -285,6 +286,12 @@ CREATE TABLE `orders` (
   `alamat_pengiriman` text DEFAULT NULL,
   `metode_pembayaran` varchar(20) NOT NULL DEFAULT 'tunai',
   `status_pembayaran` varchar(20) NOT NULL DEFAULT 'belum_bayar',
+  `midtrans_order_id` varchar(60) DEFAULT NULL,
+  `snap_token` varchar(255) DEFAULT NULL,
+  `payment_url` varchar(500) DEFAULT NULL,
+  `payment_type` varchar(50) DEFAULT NULL,
+  `payment_status_detail` varchar(30) DEFAULT NULL,
+  `paid_at` datetime DEFAULT NULL,
   `status_pesanan` varchar(20) NOT NULL DEFAULT 'menunggu',
   `total_harga` decimal(12,2) NOT NULL DEFAULT 0.00,
   `ongkir` decimal(12,2) DEFAULT 0.00,
@@ -311,12 +318,12 @@ CREATE TABLE `orders` (
 LOCK TABLES `orders` WRITE;
 /*!40000 ALTER TABLE `orders` DISABLE KEYS */;
 INSERT INTO `orders` VALUES
-(1,'FO-20261205-0001',3,2,'dine_in','Meja 04',NULL,'qris','lunas','selesai',72000.00,0.00,NULL,0.00,20,'Sambal dipisah ya','2026-12-05 12:15:00','2026-12-05 12:45:00'),
-(2,'FO-20261206-0002',4,2,'delivery',NULL,'Jl. Sudirman No. 88, Jakarta Selatan','transfer','lunas','selesai',104000.00,0.00,NULL,0.00,35,'Tolong tambahkan sendok plastik','2026-12-06 18:30:00','2026-12-06 19:10:00'),
-(3,'FO-20261207-0003',3,2,'take_away',NULL,NULL,'ewallet','lunas','selesai',61000.00,0.00,NULL,0.00,15,'Level pedas sedang','2026-12-07 13:05:00','2026-12-07 13:30:00'),
-(4,'FO-20261208-0004',4,2,'dine_in','Meja 07',NULL,'qris','lunas','selesai',90000.00,0.00,NULL,0.00,20,NULL,'2026-12-08 19:20:00','2026-12-08 20:00:00'),
-(5,'FO-20261209-0005',3,2,'dine_in','Meja 02',NULL,'tunai','lunas','diproses',50000.00,0.00,NULL,0.00,15,'Es sedikit untuk kopinya','2026-12-09 11:40:00','2026-12-09 11:45:00'),
-(6,'FO-20261209-0006',4,NULL,'delivery',NULL,'Jl. Sudirman No. 88, Jakarta Selatan','qris','belum_bayar','menunggu',82000.00,10000.00,'GRATISONGKIR',10000.00,30,'Hubungi saat kurir sampai lobby','2026-12-09 12:10:00','2026-12-09 12:10:00');
+(1,'FO-20261205-0001',3,2,'dine_in','Meja 04',NULL,'qris','lunas',NULL,NULL,NULL,'qris','settlement','2026-12-05 12:16:00','selesai',72000.00,0.00,NULL,0.00,20,'Sambal dipisah ya','2026-12-05 12:15:00','2026-12-05 12:45:00'),
+(2,'FO-20261206-0002',4,2,'delivery',NULL,'Jl. Sudirman No. 88, Jakarta Selatan','transfer','lunas',NULL,NULL,NULL,'bank_transfer','settlement','2026-12-06 18:35:00','selesai',104000.00,0.00,NULL,0.00,35,'Tolong tambahkan sendok plastik','2026-12-06 18:30:00','2026-12-06 19:10:00'),
+(3,'FO-20261207-0003',3,2,'take_away',NULL,NULL,'ewallet','lunas',NULL,NULL,NULL,'gopay','settlement','2026-12-07 13:06:00','selesai',61000.00,0.00,NULL,0.00,15,'Level pedas sedang','2026-12-07 13:05:00','2026-12-07 13:30:00'),
+(4,'FO-20261208-0004',4,2,'dine_in','Meja 07',NULL,'qris','lunas',NULL,NULL,NULL,'qris','settlement','2026-12-08 19:22:00','selesai',90000.00,0.00,NULL,0.00,20,NULL,'2026-12-08 19:20:00','2026-12-08 20:00:00'),
+(5,'FO-20261209-0005',3,2,'dine_in','Meja 02',NULL,'tunai','lunas',NULL,NULL,NULL,NULL,NULL,'2026-12-09 11:42:00','diproses',50000.00,0.00,NULL,0.00,15,'Es sedikit untuk kopinya','2026-12-09 11:40:00','2026-12-09 11:45:00'),
+(6,'FO-20261209-0006',4,NULL,'delivery',NULL,'Jl. Sudirman No. 88, Jakarta Selatan','qris','belum_bayar',NULL,NULL,NULL,NULL,NULL,NULL,'menunggu',82000.00,10000.00,'GRATISONGKIR',10000.00,30,'Hubungi saat kurir sampai lobby','2026-12-09 12:10:00','2026-12-09 12:10:00');
 /*!40000 ALTER TABLE `orders` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -343,6 +350,12 @@ CREATE TABLE `reservations` (
   `dp_nominal` decimal(12,2) DEFAULT 50000.00,
   `metode_dp` varchar(20) DEFAULT 'qris',
   `status_dp` varchar(20) DEFAULT 'belum_bayar',
+  `midtrans_order_id` varchar(60) DEFAULT NULL,
+  `snap_token` varchar(255) DEFAULT NULL,
+  `payment_url` varchar(500) DEFAULT NULL,
+  `payment_type` varchar(50) DEFAULT NULL,
+  `payment_status_detail` varchar(30) DEFAULT NULL,
+  `paid_at` datetime DEFAULT NULL,
   `status_booking` varchar(20) NOT NULL DEFAULT 'menunggu',
   `catatan` text DEFAULT NULL,
   `created_at` datetime DEFAULT NULL,
@@ -365,9 +378,9 @@ CREATE TABLE `reservations` (
 LOCK TABLES `reservations` WRITE;
 /*!40000 ALTER TABLE `reservations` DISABLE KEYS */;
 INSERT INTO `reservations` VALUES
-(1,'BK-20261214-0001',3,2,'Budi Santoso','081234567890','budi@foodorder.id','2026-12-14','19:00',4,'indoor','Meja 05',50000.00,'qris','lunas','dikonfirmasi','Dekat jendela, makan malam keluarga.','2026-12-14 11:37:31','2026-12-14 11:37:31'),
-(2,'BK-20261214-0002',4,NULL,'Siti Rahmawati','081298765432','siti@foodorder.id','2026-12-15','18:00',8,'vip_room',NULL,150000.00,'transfer','belum_bayar','menunggu','Acara ulang tahun rekan kerja, mohon siapkan meja panjang.','2026-12-14 11:37:31','2026-12-14 11:37:31'),
-(3,'BK-20261214-0003',NULL,2,'Dimas Pratama','081377889900','dimas@example.com','2026-12-15','12:00',2,'outdoor','Taman 02',50000.00,'ewallet','lunas','dikonfirmasi','Area bebas asap rokok.','2026-12-14 11:37:31','2026-12-14 11:37:31');
+(1,'BK-20261214-0001',3,2,'Budi Santoso','081234567890','budi@foodorder.id','2026-12-14','19:00',4,'indoor','Meja 05',50000.00,'qris','lunas',NULL,NULL,NULL,'qris','settlement','2026-12-14 11:37:31','dikonfirmasi','Dekat jendela, makan malam keluarga.','2026-12-14 11:37:31','2026-12-14 11:37:31'),
+(2,'BK-20261214-0002',4,NULL,'Siti Rahmawati','081298765432','siti@foodorder.id','2026-12-15','18:00',8,'vip_room',NULL,150000.00,'transfer','belum_bayar',NULL,NULL,NULL,NULL,NULL,NULL,'menunggu','Acara ulang tahun rekan kerja, mohon siapkan meja panjang.','2026-12-14 11:37:31','2026-12-14 11:37:31'),
+(3,'BK-20261214-0003',NULL,2,'Dimas Pratama','081377889900','dimas@example.com','2026-12-15','12:00',2,'outdoor','Taman 02',50000.00,'ewallet','lunas',NULL,NULL,NULL,'gopay','settlement','2026-12-14 11:37:31','dikonfirmasi','Area bebas asap rokok.','2026-12-14 11:37:31','2026-12-14 11:37:31');
 /*!40000 ALTER TABLE `reservations` ENABLE KEYS */;
 UNLOCK TABLES;
 

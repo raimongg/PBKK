@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\MidtransService;
 use App\Models\ReservationModel;
 use App\Models\UserModel;
 
@@ -24,20 +25,58 @@ class BookingController extends BaseController
         $user         = $userId ? (new UserModel())->find($userId) : null;
         $myBookings   = [];
 
+        $resModel   = new ReservationModel();
+        $myBookings = [];
+
         if ($userId) {
-            $myBookings = (new ReservationModel())
+            $myBookings = $resModel
                 ->where('user_id', $userId)
                 ->orderBy('created_at', 'DESC')
                 ->findAll();
+        } else {
+            $guestIds = session()->get('guest_booking_ids');
+            if (is_array($guestIds) && ! empty($guestIds)) {
+                $myBookings = $resModel
+                    ->whereIn('id', array_map('intval', $guestIds))
+                    ->orderBy('created_at', 'DESC')
+                    ->findAll();
+            }
         }
 
+        $payBookingId  = (int) (session()->getFlashdata('pay_booking_id') ?: 0);
+        $activeBooking = null;
+        if ($payBookingId > 0) {
+            foreach ($myBookings as $bk) {
+                if ((int) $bk['id'] === $payBookingId) {
+                    $activeBooking = $bk;
+                    break;
+                }
+            }
+        } elseif ($code = trim((string) $this->request->getGet('code'))) {
+            foreach ($myBookings as $bk) {
+                if (($bk['kode_booking'] ?? '') === $code) {
+                    $activeBooking = $bk;
+                    break;
+                }
+            }
+        }
+
+        $midtrans = new MidtransService();
+
         return view('front/booking', [
-            'title'      => 'Booking Tempat - ManganRek (FOODORDER)',
-            'user'       => $user,
-            'areas'      => self::AREAS,
-            'timeSlots'  => self::TIME_SLOTS,
-            'myBookings' => $myBookings,
-            'minDate'    => date('Y-m-d'),
+            'title'              => 'Booking Tempat - ManganRek (FOODORDER)',
+            'user'               => $user,
+            'areas'              => self::AREAS,
+            'timeSlots'          => self::TIME_SLOTS,
+            'myBookings'         => $myBookings,
+            'activeBooking'      => $activeBooking,
+            'autoPayBookingId'   => $payBookingId,
+            'midtransConfigured' => $midtrans->isConfigured(),
+            'paymentDemoMode'    => $midtrans->getConfig()->isDemoMode(),
+            'midtransClientKey'  => $midtrans->getConfig()->clientKey,
+            'midtransSnapJsUrl'  => $midtrans->getConfig()->getSnapJsUrl(),
+            'midtransSandbox'    => ! $midtrans->getConfig()->isProduction,
+            'minDate'            => date('Y-m-d'),
         ]);
     }
 
@@ -106,7 +145,8 @@ class BookingController extends BaseController
         $kodeBooking = $model->generateBookingCode();
         $userId      = session()->get('isLoggedIn') ? (int) session()->get('user_id') : null;
 
-        $model->insert([
+        $metodeDp  = (string) $this->request->getPost('metode_dp');
+        $bookingId = (int) $model->insert([
             'kode_booking'    => $kodeBooking,
             'user_id'         => $userId,
             'handled_by'      => null,
@@ -118,15 +158,45 @@ class BookingController extends BaseController
             'jumlah_tamu'     => (int) $this->request->getPost('jumlah_tamu'),
             'area_tempat'     => $area,
             'dp_nominal'      => $dp,
-            'metode_dp'       => (string) $this->request->getPost('metode_dp'),
+            'metode_dp'       => $metodeDp,
             'status_dp'       => 'belum_bayar',
             'nomor_meja'      => null,
             'status_booking'  => 'menunggu',
             'catatan'         => trim((string) $this->request->getPost('catatan')) ?: null,
         ]);
 
+        // Simpan ID booking di sesi agar guest (tanpa login) juga dapat membayar & mengecek status DP-nya
+        $guestIds = session()->get('guest_booking_ids');
+        if (! is_array($guestIds)) {
+            $guestIds = [];
+        }
+        $guestIds[] = $bookingId;
+        session()->set('guest_booking_ids', array_values(array_unique($guestIds)));
+
+        $midtrans = new MidtransService();
+        if ($midtrans->isConfigured() && ENVIRONMENT !== 'testing' && MidtransService::isOnlineMethod($metodeDp)) {
+            try {
+                $bookingRow      = $model->find($bookingId);
+                $midtransOrderId = MidtransService::generateMidtransOrderId($kodeBooking, false);
+                $payload         = $midtrans->buildReservationPayload($bookingRow, $midtransOrderId);
+                $snap            = $midtrans->createSnapTransaction($payload, $metodeDp);
+
+                if ($snap['ok']) {
+                    $model->update($bookingId, [
+                        'midtrans_order_id'     => $midtransOrderId,
+                        'snap_token'            => $snap['token'],
+                        'payment_url'           => $snap['redirect_url'],
+                        'payment_status_detail' => 'pending',
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                log_message('error', 'Auto-create Midtrans Snap on booking failed: {msg}', ['msg' => $e->getMessage()]);
+            }
+        }
+
         return redirect()->to('/booking')
-            ->with('success', 'Booking tempat berhasil dikirim dengan kode ' . $kodeBooking . ' (DP disepakati ' . format_rupiah($dp) . '). Tim ManganRek segera memverifikasi DP dan nomor meja Anda.');
+            ->with('pay_booking_id', $bookingId)
+            ->with('success', 'Booking tempat berhasil dibuat dengan kode ' . $kodeBooking . ' (DP ' . format_rupiah($dp) . ' via ' . payment_method_label($metodeDp) . '). Silakan selesaikan pembayaran DP Anda.');
     }
 
     public function cancel(int $id)

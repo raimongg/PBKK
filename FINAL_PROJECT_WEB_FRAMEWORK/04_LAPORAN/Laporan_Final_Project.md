@@ -1,14 +1,17 @@
 ﻿# LAPORAN FINAL PROJECT WEB FRAMEWORK
 ## ManganRek (FOODORDER) - Aplikasi Pemesanan Makanan Online & Booking Tempat Berbasis CodeIgniter 4
 
-
 - **Tema Aplikasi**: ManganRek (FOODORDER) - Aplikasi Pemesanan Makanan Online & Reservasi Meja
-- **Mata Kuliah**: PBKK
-- **Disusun Oleh**: Raihan Rasyid Ramadhan | 5025241224
-- **Disusun Oleh**: Muhammad Daffa Ramadhan | 5025241216
-- **Disusun Oleh**: Bima Novrifa Ananditya | 5025241194
-- **Kelas / Program Studi**: D
+- **Mata Kuliah**: Pemrograman Berbasis Kerangka Kerja (PBKK)
+- **Disusun Oleh**:
+  - Raihan Rasyid Ramadhan (`5025241224`)
+  - Muhammad Daffa Ramadhan (`5025241216`)
+  - Bima Novrifa Ananditya (`5025241194`)
+- **Kelas**: D
 - **Tahun**: 2026
+- **Live Demo**: https://manganrek.freedev.app
+- **Video Demo**: https://www.youtube.com/watch?v=VfvaZ74Rn-A
+
 
 ---
 
@@ -60,18 +63,19 @@ Basis data `foodorder_db` menggunakan **10 tabel saling berelasi** (`users`, `ca
 ## BAB IV — IMPLEMENTASI SISTEM
 
 ### 4.1 Implementasi Backend & Keamanan (CodeIgniter 4)
-- **Filter Middleware**: `AuthFilter`, `GuestFilter`, dan `RoleFilter` (`role:admin`, `role:admin,kasir`, `role:customer`) + filter global `csrf`, `invalidchars`, dan `secureheaders`.
+- **Filter Middleware**: `AuthFilter`, `GuestFilter`, dan `RoleFilter` (`role:admin`, `role:admin,kasir`, `role:customer`) + filter global `csrf` (dengan pengecualian terkontrol pada webhook Midtrans ber-verifikasi SHA-512), `invalidchars`, dan `secureheaders`.
 - **Model (10 Model)**: `UserModel`, `CategoryModel`, `MenuModel`, `CartModel`, `OrderModel`, `OrderItemModel`, `VoucherModel`, `FavoriteModel`, `ReviewModel`, dan `ReservationModel`.
-- **Controller (13 Controller)**: `Home`, `AuthController`, `CartController`, `OrderController`, `FavoriteController`, `ReviewController`, `BookingController`, serta 6 controller backoffice di `App\Controllers\Admin` (`DashboardController`, `CategoryController`, `MenuController`, `OrderController`, `ReservationController`, `ReportController`, `UserController`).
+- **Controller & Library (15 Controller + `MidtransService`)**: `Home`, `AuthController`, `CartController`, `OrderController`, `PaymentController`, `FavoriteController`, `ReviewController`, `BookingController`, serta 7 controller backoffice di `App\Controllers\Admin` (`DashboardController`, `CategoryController`, `MenuController`, `OrderController`, `ReservationController`, `ReportController`, `UserController`).
+- **Payment Gateway (Mode Demo & Midtrans API)**: Mendukung QRIS (kode QR scannable), Transfer Bank Virtual Account (BCA, BNI, BRI, Mandiri Bill, Permata, CIMB), E-Wallet (GoPay, ShopeePay, DANA, OVO), serta Tunai/COD untuk pesanan maupun DP booking tempat.
 
 ### 4.2 Implementasi Database & Frontend
-Skema 10 tabel lengkap tersedia dalam `02_DATABASE/database.sql` maupun 8 file Migration & `ManganRek (FOODORDER)Seeder` (6 kategori termasuk *Makanan Western*, 16 menu dengan fotografi asli, 3 voucher promo, 3 reservasi contoh, 4 akun demo, dan 6 transaksi contoh). Dokumentasi screenshot lengkap tersimpan di `03_DOKUMENTASI/Screenshot/`.
+Skema 10 tabel lengkap tersedia dalam `02_DATABASE/database.sql` (serta `02_DATABASE/update_database_payment.sql`) maupun 10 file Migration & `FoodOrderSeeder` (6 kategori termasuk *Makanan Western*, 16 menu dengan fotografi asli, 3 voucher promo, 3 reservasi contoh, 4 akun demo, dan 6 transaksi contoh). Dokumentasi screenshot lengkap tersimpan di `03_DOKUMENTASI/Screenshot/`.
 
 ---
 
 ## BAB V — PENGUJIAN SISTEM
 
-Pengujian dilakukan menggunakan **Black-Box Functional Testing** dan **Automated Feature Testing (PHPUnit 10.5)** pada berkas `tests/feature/ManganRek (FOODORDER)Test.php`:
+Pengujian dilakukan menggunakan **Black-Box Functional Testing** dan **Automated Feature Testing (PHPUnit 10.5)** pada berkas `tests/feature/FoodOrderTest.php` dan `tests/feature/PaymentGatewayTest.php`:
 - `testHomeCatalogLoadsAndFilters` — **Lulus**
 - `testAuthenticationLoginAndRegister` — **Lulus**
 - `testRoleBasedAuthorizationGuards` — **Lulus**
@@ -80,17 +84,20 @@ Pengujian dilakukan menggunakan **Black-Box Functional Testing** dan **Automated
 - `testOrderCancellationRestoresMenuStock` — **Lulus**
 - `testLiveSearchPriceFilterStepperFavoritesVoucherReorderAndReviews` — **Lulus**
 - `testTableBookingAndWesternMenuCatalog` — **Lulus**
+- `testEnabledPaymentsMappingAndOrderPayloadBalance` — **Lulus**
+- `testSwitchOrderToCashAndWebhookNotificationForOrderAndBooking` — **Lulus**
+- `testDemoModeOrderAndBookingPaymentsWorkForAllChannels` — **Lulus**
 
-**Ringkasan Output PHPUnit**: `OK (8 tests, 126 assertions)` tanpa warning maupun error.
+**Ringkasan Output PHPUnit**: `OK (15 tests, 185 assertions)` tanpa warning maupun error.
 
 ---
 
 ## BAB VI — KESIMPULAN DAN SARAN
 
 ### 6.1 Kesimpulan
-1. Aplikasi web **ManganRek (FOODORDER)** berhasil dibangun menggunakan CodeIgniter 4, MySQL/MariaDB (**10 tabel berelasi**), dan Bootstrap 5 dengan tampilan responsif *Dual Light/Dark Mode* serta identitas visual Batik Jawa.
-2. Seluruh fitur — CRUD master data, autentikasi & otorisasi 3 role, live search, filter harga & kategori (*Nusantara & Western*), keranjang & stepper, checkout (QR meja, varian, add-on, voucher, ongkir), pelacakan pesanan, pesan lagi, favorit, rating & ulasan, **booking tempat**, dashboard grafik, cetak struk, dan laporan CSV/PDF — terverifikasi melalui PHPUnit (`8 tests, 126 assertions` lulus).
+1. Aplikasi web **ManganRek (FOODORDER)** berhasil dibangun menggunakan CodeIgniter 4, MySQL/MariaDB (**10 tabel berelasi**), dan Bootstrap 5 dengan tampilan responsif *Dual Light/Dark Mode* serta identitas visual Batik Jawa, dan telah di-deploy pada https://manganrek.freedev.app.
+2. Seluruh fitur — CRUD master data, autentikasi & otorisasi 3 role, live search, filter harga & kategori (*Nusantara & Western*), keranjang & stepper, checkout (QR meja, varian, add-on, voucher, ongkir), payment gateway multi-kanal (QRIS, Virtual Account, E-Wallet, Tunai), pelacakan pesanan, pesan lagi, favorit, rating & ulasan, **booking tempat ber-DP**, dashboard grafik, cetak struk, dan laporan CSV/PDF — terverifikasi melalui PHPUnit (`15 tests, 185 assertions` lulus).
 
 ### 6.2 Saran Pengembangan
-1. Integrasi *payment gateway* (Midtrans / Xendit) untuk verifikasi pembayaran QRIS otomatis via webhook.
+1. Aktivasi akun *Midtrans Production* untuk memproses transaksi pembayaran dana riil di lingkungan produksi.
 2. Penambahan notifikasi real-time WhatsApp Gateway saat pesanan siap atau booking meja dikonfirmasi kasir.

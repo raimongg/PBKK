@@ -26,6 +26,12 @@ class ReservationModel extends Model
         'dp_nominal',
         'metode_dp',
         'status_dp',
+        'midtrans_order_id',
+        'snap_token',
+        'payment_url',
+        'payment_type',
+        'payment_status_detail',
+        'paid_at',
         'status_booking',
         'catatan',
     ];

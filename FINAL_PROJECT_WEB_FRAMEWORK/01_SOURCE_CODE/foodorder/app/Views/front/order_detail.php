@@ -9,11 +9,6 @@
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <?= payment_status_badge($order['status_pembayaran']) ?>
     <?= order_status_badge($order['status_pesanan']) ?>
-    <?php if ($order['status_pembayaran'] === 'belum_bayar' && $order['status_pesanan'] !== 'dibatalkan'): ?>
-      <a href="<?= site_url('orders/' . $order['id'] . '/payment') ?>" class="btn btn-sm btn-outline-brand">
-        <i class="ti ti-credit-card"></i><span>Instruksi Pembayaran</span>
-      </a>
-    <?php endif; ?>
     <form action="<?= site_url('orders/' . $order['id'] . '/reorder') ?>" method="post">
       <?= csrf_field() ?>
       <button type="submit" class="btn btn-sm btn-brand">
@@ -171,6 +166,146 @@
   </div>
 
   <div class="col-lg-4">
+    <?php
+      $isOnlineMethod = in_array((string) $order['metode_pembayaran'], ['qris', 'transfer', 'ewallet'], true);
+      $isPaid         = $order['status_pembayaran'] === 'lunas';
+      $isCancelled    = $order['status_pesanan'] === 'dibatalkan';
+      $txDetail       = strtolower((string) ($order['payment_status_detail'] ?? ''));
+    ?>
+
+    <?php if (! $isCancelled): ?>
+      <div class="fo-surface p-4 mb-4" id="orderPaymentBox">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h6 fw-bold mb-0 d-flex align-items-center gap-1">
+            <i class="ti ti-credit-card text-brand"></i><span>Pembayaran</span>
+          </h2>
+          <?= payment_status_badge($order['status_pembayaran']) ?>
+        </div>
+
+        <?php if ($isPaid): ?>
+          <div class="p-3 rounded border bg-light small">
+            <div class="fw-bold text-success mb-1"><i class="ti ti-circle-check me-1"></i>Pembayaran Terverifikasi Lunas</div>
+            <div class="text-muted">Metode: <strong class="text-dark"><?= esc(! empty($order['payment_type']) ? midtrans_channel_label($order['payment_type']) : payment_method_label($order['metode_pembayaran'])) ?></strong></div>
+            <?php if (! empty($order['paid_at'])): ?>
+              <div class="text-muted fo-mono mt-1">Dibayar: <?= date('d M Y, H:i', strtotime((string) $order['paid_at'])) ?> WIB</div>
+            <?php endif; ?>
+            <?php if (! empty($order['midtrans_order_id'])): ?>
+              <div class="text-muted fo-mono" style="font-size:0.74rem;">Ref: <?= esc($order['midtrans_order_id']) ?></div>
+            <?php endif; ?>
+          </div>
+        <?php elseif ($isOnlineMethod): ?>
+          <div class="p-3 rounded border bg-light mb-3">
+            <div class="d-flex justify-content-between align-items-center small mb-1">
+              <span class="text-muted">Metode Dipilih</span>
+              <strong class="text-dark"><?= esc(payment_method_label($order['metode_pembayaran'])) ?></strong>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="small text-muted">Total Tagihan</span>
+              <strong class="fo-mono text-brand fs-5"><?= format_rupiah($order['total_harga']) ?></strong>
+            </div>
+            <?php if (in_array($txDetail, ['expire', 'cancel', 'deny', 'failure'], true)): ?>
+              <div class="small text-danger mt-2">
+                <i class="ti ti-alert-circle me-1"></i>Kode pembayaran sebelumnya <?= esc(strtoupper($txDetail)) ?>. Klik tombol di bawah untuk membuat kode baru.
+              </div>
+            <?php endif; ?>
+          </div>
+
+          <?php if (! empty($midtransConfigured) || ! empty($paymentDemoMode)): ?>
+            <div class="d-grid gap-2 mb-3">
+              <button type="button"
+                      class="btn btn-brand"
+                      data-midtrans-pay="order"
+                      data-target-id="<?= (int) $order['id'] ?>"
+                      data-auto-pay="<?= ! empty($autoPay) ? '1' : '0' ?>">
+                <i class="ti ti-qrcode"></i>
+                <span>Bayar Sekarang (<?= esc(payment_method_label($order['metode_pembayaran'])) ?>)</span>
+              </button>
+              <?php if (! empty($midtransConfigured)): ?>
+                <button type="button"
+                        class="btn btn-outline-brand btn-sm"
+                        data-midtrans-check="order"
+                        data-target-id="<?= (int) $order['id'] ?>">
+                  <i class="ti ti-refresh"></i>
+                  <span>Cek Status Pembayaran</span>
+                </button>
+                <?php if (! empty($order['payment_url'])): ?>
+                  <a href="<?= esc($order['payment_url']) ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
+                    <i class="ti ti-external-link"></i><span>Buka Halaman Midtrans</span>
+                  </a>
+                <?php endif; ?>
+              <?php endif; ?>
+            </div>
+
+            <div id="paymentStatusFeedback" class="small mb-2"></div>
+
+            <?php if (! empty($paymentDemoMode)): ?>
+              <div class="small text-muted p-2 rounded border bg-light mb-3" style="font-size:0.76rem;">
+                <i class="ti ti-sparkles text-brand me-1"></i>
+                <strong>Mode Payment Gateway Demo:</strong> Klik <strong>Bayar Sekarang</strong> untuk menampilkan kode QRIS, Nomor Virtual Account, atau E-Wallet dan simulasikan pembayaran lunas.
+              </div>
+            <?php elseif (! empty($midtransSandbox)): ?>
+              <div class="small text-muted p-2 rounded border bg-light mb-3" style="font-size:0.76rem;">
+                <i class="ti ti-flask text-brand me-1"></i>
+                <strong>Mode Sandbox:</strong> Uji pembayaran QRIS / Virtual Account / GoPay melalui
+                <a href="https://simulator.sandbox.midtrans.com/" target="_blank" rel="noopener" class="text-brand fw-semibold">Midtrans Payment Simulator</a>, lalu klik <strong>Cek Status Pembayaran</strong>.
+              </div>
+            <?php endif; ?>
+          <?php else: ?>
+            <div class="alert alert-warning fo-alert small mb-3">
+              <i class="ti ti-alert-triangle me-1"></i>
+              <strong>Midtrans belum dikonfigurasi.</strong> Isi <code>midtrans.serverKey</code> dan <code>midtrans.clientKey</code> di file <code>.env</code> dari Dashboard Midtrans Sandbox agar popup QRIS / Transfer / E-Wallet muncul.
+            </div>
+          <?php endif; ?>
+
+          <div class="pt-2 border-top">
+            <label for="switchOrderPayMethod" class="form-label small text-muted mb-1">Ganti Metode Pembayaran</label>
+            <div class="input-group input-group-sm">
+              <select id="switchOrderPayMethod" class="form-select">
+                <option value="qris" <?= $order['metode_pembayaran'] === 'qris' ? 'selected' : '' ?>>QRIS</option>
+                <option value="transfer" <?= $order['metode_pembayaran'] === 'transfer' ? 'selected' : '' ?>>Transfer Bank (VA)</option>
+                <option value="ewallet" <?= $order['metode_pembayaran'] === 'ewallet' ? 'selected' : '' ?>>E-Wallet (GoPay/ShopeePay/DANA)</option>
+                <option value="tunai" <?= $order['metode_pembayaran'] === 'tunai' ? 'selected' : '' ?>>Tunai (Kasir / COD)</option>
+              </select>
+              <button type="button"
+                      class="btn btn-outline-secondary"
+                      data-midtrans-switch="order"
+                      data-target-id="<?= (int) $order['id'] ?>"
+                      data-select-id="switchOrderPayMethod">
+                Ubah
+              </button>
+            </div>
+          </div>
+        <?php else: ?>
+          <div class="p-3 rounded border bg-light small mb-3">
+            <div class="fw-bold text-dark mb-1">
+              <i class="ti ti-cash text-brand me-1"></i>
+              <?= $order['tipe_pesanan'] === 'delivery' ? 'Bayar Tunai ke Kurir (COD)' : 'Bayar Tunai di Kasir' ?>
+            </div>
+            <p class="text-muted mb-2">
+              Siapkan uang tunai sebesar <strong class="fo-mono text-brand"><?= format_rupiah($order['total_harga']) ?></strong> dan tunjukkan kode <strong class="fo-mono"><?= esc($order['kode_pesanan']) ?></strong>.
+            </p>
+          </div>
+          <div class="pt-2 border-top">
+            <label for="switchOrderPayMethod" class="form-label small text-muted mb-1">Ingin bayar online saja?</label>
+            <div class="input-group input-group-sm">
+              <select id="switchOrderPayMethod" class="form-select">
+                <option value="qris">QRIS</option>
+                <option value="transfer">Transfer Bank (VA)</option>
+                <option value="ewallet">E-Wallet</option>
+              </select>
+              <button type="button"
+                      class="btn btn-outline-brand"
+                      data-midtrans-switch="order"
+                      data-target-id="<?= (int) $order['id'] ?>"
+                      data-select-id="switchOrderPayMethod">
+                Bayar Online
+              </button>
+            </div>
+          </div>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
+
     <div class="fo-surface p-4">
       <h2 class="h6 fw-bold mb-3">Informasi Pesanan</h2>
       <dl class="row small mb-0">
@@ -191,7 +326,12 @@
         <?php endif; ?>
 
         <dt class="col-5 text-muted">Pembayaran</dt>
-        <dd class="col-7"><?= esc(payment_method_label($order['metode_pembayaran'])) ?></dd>
+        <dd class="col-7">
+          <?= esc(payment_method_label($order['metode_pembayaran'])) ?>
+          <?php if (! empty($order['payment_type'])): ?>
+            <div class="text-muted" style="font-size:0.74rem;"><?= esc(midtrans_channel_label($order['payment_type'])) ?></div>
+          <?php endif; ?>
+        </dd>
 
         <dt class="col-5 text-muted">Petugas</dt>
         <dd class="col-7"><?= esc($order['handler_nama'] ?: 'Menunggu kasir') ?></dd>
@@ -214,4 +354,15 @@
     </div>
   </div>
 </div>
+<?php if (! empty($paymentDemoMode)): ?>
+  <?= view('partials/payment_demo_modal') ?>
+<?php endif; ?>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<?php if (! empty($midtransConfigured)): ?>
+  <script src="<?= esc($midtransSnapJsUrl) ?>" data-client-key="<?= esc($midtransClientKey) ?>"></script>
+<?php elseif (! empty($paymentDemoMode)): ?>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<?php endif; ?>
 <?= $this->endSection() ?>

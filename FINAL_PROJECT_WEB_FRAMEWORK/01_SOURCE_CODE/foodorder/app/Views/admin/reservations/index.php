@@ -72,8 +72,13 @@
               </td>
               <td>
                 <div class="fo-mono fw-semibold text-dark"><?= format_rupiah($bk['dp_nominal'] ?? 0) ?></div>
-                <div class="text-muted" style="font-size:0.74rem;"><?= esc(payment_method_label((string) ($bk['metode_dp'] ?? 'qris'))) ?></div>
+                <div class="text-muted" style="font-size:0.74rem;">
+                  <?= esc(! empty($bk['payment_type']) ? midtrans_channel_label($bk['payment_type']) : payment_method_label((string) ($bk['metode_dp'] ?? 'qris'))) ?>
+                </div>
                 <div class="mt-1"><?= payment_status_badge((string) ($bk['status_dp'] ?? 'belum_bayar')) ?></div>
+                <?php if (! empty($bk['midtrans_order_id'])): ?>
+                  <div class="text-muted fo-mono mt-1" style="font-size:0.68rem;">Ref: <?= esc($bk['midtrans_order_id']) ?></div>
+                <?php endif; ?>
               </td>
               <td>
                 <?= booking_status_badge($bk['status_booking']) ?>

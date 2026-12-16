@@ -80,17 +80,36 @@
       </div>
 
       <div class="fo-surface p-4">
-        <h2 class="h6 fw-bold mb-3">Metode Pembayaran</h2>
-        <?php $selectedPay = old('metode_pembayaran', 'qris'); ?>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h2 class="h6 fw-bold mb-0">Metode Pembayaran</h2>
+          <span class="fo-badge fo-badge-neutral"><i class="ti ti-shield-check text-brand"></i>Payment Gateway</span>
+        </div>
+        <?php
+          $selectedPay = old('metode_pembayaran', 'qris');
+          $payOptions  = [
+              'qris'     => ['QRIS', 'ti-qrcode', 'Scan QR semua e-wallet &amp; m-banking'],
+              'transfer' => ['Transfer Bank', 'ti-building-bank', 'VA BCA, BNI, BRI, Mandiri, Permata'],
+              'ewallet'  => ['E-Wallet', 'ti-device-mobile', 'GoPay, ShopeePay, DANA, OVO'],
+              'tunai'    => ['Tunai', 'ti-cash', 'Bayar langsung di kasir / COD'],
+          ];
+        ?>
         <div class="row g-2 mb-3">
-          <?php foreach (['qris' => ['QRIS', 'ti-qrcode'], 'tunai' => ['Tunai', 'ti-cash'], 'transfer' => ['Transfer Bank', 'ti-building-bank'], 'ewallet' => ['E-Wallet', 'ti-device-mobile']] as $val => [$label, $icon]): ?>
-            <div class="col-6">
+          <?php foreach ($payOptions as $val => [$label, $icon, $desc]): ?>
+            <div class="col-sm-6">
               <input type="radio" class="btn-check" name="metode_pembayaran" id="pay_<?= $val ?>" value="<?= $val ?>" <?= $selectedPay === $val ? 'checked' : '' ?>>
-              <label class="btn btn-outline-secondary w-100 justify-content-start" for="pay_<?= $val ?>">
-                <i class="ti <?= $icon ?> text-brand"></i><span><?= $label ?></span>
+              <label class="btn btn-outline-secondary w-100 py-2 px-3 d-block text-start" for="pay_<?= $val ?>" style="white-space: normal;">
+                <div class="fw-bold d-flex align-items-center gap-1">
+                  <i class="ti <?= $icon ?> text-brand"></i><span><?= $label ?></span>
+                </div>
+                <div class="text-muted fw-normal" style="font-size: 0.74rem;"><?= $desc ?></div>
               </label>
             </div>
           <?php endforeach; ?>
+        </div>
+
+        <div id="checkoutPayHint" class="small text-muted p-2 px-3 rounded border bg-light mb-3">
+          <i class="ti ti-info-circle text-brand me-1"></i>
+          <span>Popup kode QRIS Midtrans akan langsung muncul setelah Anda menekan tombol <strong>Buat Pesanan</strong>.</span>
         </div>
 
         <div>

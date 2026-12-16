@@ -5,10 +5,11 @@
 |---|---|
 | **Nama Produk** | ManganRek (FOODORDER) |
 | **Konsep Restoran** | Restoran hidangan & minuman lintas negara dengan identitas lokal hangat khas Jawa Timur (*Satu restoran, banyak cita rasa dunia*) |
-| **Versi Dokumen** | 2.1 (Sinkron dengan Rebrand ManganRek & Booking Tempat DP) |
-| **Platform & Stack** | Web Responsif (Desktop & Mobile) - CodeIgniter 4.7, PHP 8.5, MySQL/MariaDB, Bootstrap 5.3, Chart.js |
+| **Versi Dokumen** | 2.2 (Sinkron dengan Rebrand ManganRek, Booking Tempat DP & Payment Gateway Multi-Kanal) |
+| **Platform & Stack** | Web Responsif (Desktop & Mobile) - CodeIgniter 4.7, PHP 8.2+, MySQL/MariaDB, Bootstrap 5.3, Chart.js |
+| **Live Demo** | https://manganrek.freedev.app |
 | **Target Pengguna** | Customer (Pelanggan), Kasir / Staff Operasional, Administrator Restoran |
-| **Status** | Terimplementasi & Terverifikasi (8 PHPUnit Feature Tests) |
+| **Status** | Terimplementasi, Ter-deploy & Terverifikasi (15 PHPUnit Tests / 185 Assertions) |
 
 ---
 
@@ -86,6 +87,7 @@ Empat nilai jual utama produk:
 | **FR-19** | **Manajemen Pesanan & Struk** | Kasir/Admin dapat memfilter pesanan, melihat varian/add-on/catatan tiap item, mengubah status pesanan & pembayaran (`belum_bayar` / `lunas`), dan mencetak struk di `/admin/orders/{id}/receipt`. |
 | **FR-20** | **Laporan Transaksi & Ekspor** | Filter laporan berdasarkan rentang tanggal, status, dan metode bayar; menampilkan ringkasan omzet, menu terlaris, cetak PDF, dan unduh CSV UTF-8 BOM (`/admin/reports/export`). |
 | **FR-21** | **CRUD Master Data (Admin)** | Admin mengelola CRUD penuh pada **Kategori** (`/admin/categories`), **Menu + Upload Foto** (`/admin/menus`), dan **Pengguna & Role** (`/admin/users`). |
+| **FR-22** | **Payment Gateway Multi-Kanal** | Menyediakan pembayaran interaktif (Mode Demo bawaan & integrasi Midtrans Snap/Core API + Webhook SHA-512) untuk **QRIS** (kode QR scannable), **Transfer Bank VA** (BCA, BNI, BRI, Mandiri Bill, Permata, CIMB), **E-Wallet** (GoPay, ShopeePay, DANA, OVO), dan **Tunai/COD** pada Checkout Pesanan maupun DP Booking Tempat, termasuk ganti metode sebelum lunas. |
 
 ---
 
@@ -97,12 +99,12 @@ Empat nilai jual utama produk:
 | 2 | `categories` | Master kategori menu (termasuk `Makanan Western`) | Direferensikan oleh `menus` (`category_id`) |
 | 3 | `menus` | Daftar menu, harga, stok, gambar, `is_baru`, `varian_json` | `category_id` → `categories.id` |
 | 4 | `carts` | Keranjang belanja persisten + `varian`, `addons`, `harga_tambahan` | `user_id` → `users.id`, `menu_id` → `menus.id` |
-| 5 | `orders` | Header pesanan + `ongkir`, `voucher_code`, `diskon`, `estimasi_menit` | `user_id` → `users.id`, `handled_by` → `users.id` |
+| 5 | `orders` | Header pesanan + `ongkir`, `voucher_code`, `diskon`, `estimasi_menit`, kolom payment gateway (`midtrans_order_id`, `snap_token`, `payment_url`, `payment_type`, `payment_status_detail`, `paid_at`) | `user_id` → `users.id`, `handled_by` → `users.id` |
 | 6 | `order_items` | Snapshot menu, harga satuan, `varian`, `addons`, `qty`, `subtotal` | `order_id` → `orders.id`, `menu_id` → `menus.id` |
 | 7 | `vouchers` | Kode promo diskon nominal/persentase & syarat minimal belanja | Independen (direferensikan `orders.voucher_code`) |
 | 8 | `favorites` | Daftar menu favorit per customer (Unique `user_id, menu_id`) | `user_id` → `users.id`, `menu_id` → `menus.id` |
 | 9 | `reviews` | Rating (1–5) & ulasan terverifikasi dari pesanan selesai | `user_id` → `users.id`, `menu_id` → `menus.id`, `order_id` → `orders.id` |
-| 10 | `reservations` | Reservasi meja (`kode_booking`, area, tanggal, jam, tamu, `nomor_meja`) | `user_id` → `users.id`, `handled_by` → `users.id` |
+| 10 | `reservations` | Reservasi meja (`kode_booking`, area, tanggal, jam, tamu, `nomor_meja`, DP & kolom payment gateway) | `user_id` → `users.id`, `handled_by` → `users.id` |
 
 ---
 
@@ -110,5 +112,5 @@ Empat nilai jual utama produk:
 
 - **Sistem Desain:** Tema *Forest + Off-White + Singular Emerald Accent* (`#1B6B48` terang / `#1F7D54` gelap) dengan **Dual Light & Dark Mode**, tipografi **Space Grotesk** + **DM Sans** + **JetBrains Mono**, **Tabler Icons**, fotografi studio makanan asli tanpa overlay pill di atas gambar, serta **corak Batik Jawa (Kawung & Tumpal)** di sisi kiri dan kanan layout storefront.
 - **Responsivitas & Aksesibilitas:** Mendukung viewport desktop (`>= 1200px`), tablet, dan mobile (`< 768px`) dengan *sticky bottom cart bar*, fokus ring `:focus-visible`, ukuran target sentuh minimal `44px`, dan kepatuhan penuh pada `@media (prefers-reduced-motion: reduce)`.
-- **Keamanan:** Password hashing `PASSWORD_BCRYPT`, proteksi CSRF pada seluruh endpoint POST/AJAX, escaping HTML (`esc()`), validasi server-side, dan RBAC middleware filter.
-- **Pengujian:** Terverifikasi otomatis melalui PHPUnit (`tests/feature/FoodOrderTest.php`) dengan hasil **8 test, 126 assertion lulus (0 warning)**.
+- **Keamanan:** Password hashing `PASSWORD_BCRYPT`, proteksi CSRF pada seluruh endpoint POST/AJAX (dengan pengecualian terkontrol pada webhook Midtrans ber-verifikasi `SHA-512`), escaping HTML (`esc()`), validasi server-side, dan RBAC middleware filter.
+- **Pengujian:** Terverifikasi otomatis melalui PHPUnit (`tests/feature/FoodOrderTest.php` & `tests/feature/PaymentGatewayTest.php`) dengan hasil **15 test, 185 assertion lulus (0 warning)**.

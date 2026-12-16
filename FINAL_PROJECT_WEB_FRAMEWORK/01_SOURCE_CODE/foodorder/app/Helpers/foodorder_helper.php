@@ -71,6 +71,33 @@ if (! function_exists('payment_method_label')) {
     }
 }
 
+if (! function_exists('midtrans_channel_label')) {
+    function midtrans_channel_label(?string $paymentType): string
+    {
+        if (! $paymentType) {
+            return '-';
+        }
+
+        return match (strtolower(trim($paymentType))) {
+            'qris', 'other_qris' => 'QRIS',
+            'gopay'              => 'GoPay',
+            'shopeepay'          => 'ShopeePay',
+            'dana'               => 'DANA',
+            'ovo'                => 'OVO',
+            'bank_transfer'      => 'Transfer Bank (Virtual Account)',
+            'bca_va'             => 'BCA Virtual Account',
+            'bni_va'             => 'BNI Virtual Account',
+            'bri_va'             => 'BRI Virtual Account',
+            'permata_va'         => 'Permata Virtual Account',
+            'cimb_va'            => 'CIMB Niaga Virtual Account',
+            'echannel'           => 'Mandiri Bill Payment',
+            'credit_card'        => 'Kartu Kredit / Debit',
+            'cstore'             => 'Gerai Retail (Alfamart / Indomaret)',
+            default              => strtoupper(str_replace('_', ' ', $paymentType)),
+        };
+    }
+}
+
 if (! function_exists('role_badge')) {
     function role_badge(string $role): string
     {

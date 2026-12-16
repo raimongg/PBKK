@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\MidtransService;
 use App\Models\CartModel;
 use App\Models\MenuModel;
 use App\Models\OrderItemModel;
@@ -212,8 +213,40 @@ class OrderController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.');
         }
 
-        return redirect()->to('/orders/' . $orderId . '/payment')
-            ->with('success', 'Pesanan ' . $kodePesanan . ' berhasil dibuat! Silakan selesaikan pembayaran sesuai metode yang dipilih.');
+        $redirect = redirect()->to('/orders/' . $orderId);
+        $metode   = (string) $this->request->getPost('metode_pembayaran');
+
+        if (MidtransService::isOnlineMethod($metode)) {
+            $midtrans = new MidtransService();
+            if ($midtrans->isConfigured() && ENVIRONMENT !== 'testing') {
+                try {
+                    $orderRow        = $orderModel->find($orderId);
+                    $orderItems      = $orderItemModel->getByOrderId($orderId);
+                    $customer        = (new UserModel())->find($userId) ?: [];
+                    $midtransOrderId = MidtransService::generateMidtransOrderId($kodePesanan, false);
+                    $payload         = $midtrans->buildOrderPayload($orderRow, $orderItems, $customer, $midtransOrderId);
+                    $snap            = $midtrans->createSnapTransaction($payload, $metode);
+
+                    if ($snap['ok']) {
+                        $orderModel->update($orderId, [
+                            'midtrans_order_id'     => $midtransOrderId,
+                            'snap_token'            => $snap['token'],
+                            'payment_url'           => $snap['redirect_url'],
+                            'payment_status_detail' => 'pending',
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+                    log_message('error', 'Auto-create Midtrans Snap on placeOrder failed: {msg}', ['msg' => $e->getMessage()]);
+                }
+            }
+
+            return $redirect
+                ->with('auto_pay_order', true)
+                ->with('success', 'Pesanan ' . $kodePesanan . ' berhasil dibuat! Silakan selesaikan pembayaran ' . payment_method_label($metode) . ' di bawah ini.');
+        }
+
+        return $redirect
+            ->with('success', 'Pesanan ' . $kodePesanan . ' berhasil dibuat! Pantau estimasi dan status pesanan Anda.');
     }
 
     public function history(): string
@@ -260,62 +293,20 @@ class OrderController extends BaseController
             $reviewedMenuIds = array_map(static fn ($r) => (int) $r['menu_id'], $revRows);
         }
 
+        $midtrans = new MidtransService();
+
         return view('front/order_detail', [
-            'title'           => 'Detail Pesanan ' . $order['kode_pesanan'] . ' - ManganRek (FOODORDER)',
-            'order'           => $order,
-            'items'           => $items,
-            'reviewedMenuIds' => $reviewedMenuIds,
+            'title'              => 'Detail Pesanan ' . $order['kode_pesanan'] . ' - ManganRek (FOODORDER)',
+            'order'              => $order,
+            'items'              => $items,
+            'reviewedMenuIds'    => $reviewedMenuIds,
+            'midtransConfigured' => $midtrans->isConfigured(),
+            'paymentDemoMode'    => $midtrans->getConfig()->isDemoMode(),
+            'midtransClientKey'  => $midtrans->getConfig()->clientKey,
+            'midtransSnapJsUrl'  => $midtrans->getConfig()->getSnapJsUrl(),
+            'midtransSandbox'    => ! $midtrans->getConfig()->isProduction,
+            'autoPay'            => (bool) session()->getFlashdata('auto_pay_order'),
         ]);
-    }
-
-    public function payment(int $id)
-    {
-        $userId     = (int) session()->get('user_id');
-        $orderModel = new OrderModel();
-        $order      = $orderModel->findDetail($id);
-
-        if (! $order || (int) $order['user_id'] !== $userId) {
-            return redirect()->to('/orders')->with('error', 'Pesanan tidak ditemukan.');
-        }
-
-        if ($order['status_pesanan'] === 'dibatalkan') {
-            return redirect()->to('/orders/' . $id)->with('error', 'Pesanan ini telah dibatalkan.');
-        }
-
-        $items = (new OrderItemModel())->getByOrderId($id);
-
-        return view('front/payment', [
-            'title' => 'Pembayaran ' . $order['kode_pesanan'] . ' - ManganRek (FOODORDER)',
-            'order' => $order,
-            'items' => $items,
-        ]);
-    }
-
-    public function confirmPayment(int $id)
-    {
-        $userId     = (int) session()->get('user_id');
-        $orderModel = new OrderModel();
-        $order      = $orderModel->where('id', $id)->where('user_id', $userId)->first();
-
-        if (! $order) {
-            return redirect()->to('/orders')->with('error', 'Pesanan tidak ditemukan.');
-        }
-
-        if ($order['status_pesanan'] === 'dibatalkan') {
-            return redirect()->to('/orders/' . $id)->with('error', 'Pesanan sudah dibatalkan.');
-        }
-
-        if ($order['metode_pembayaran'] === 'tunai') {
-            return redirect()->to('/orders/' . $id)
-                ->with('success', 'Pembayaran tunai akan diverifikasi langsung oleh kasir/kurir ManganRek.');
-        }
-
-        if ($order['status_pembayaran'] !== 'lunas') {
-            $orderModel->update($id, ['status_pembayaran' => 'lunas']);
-        }
-
-        return redirect()->to('/orders/' . $id)
-            ->with('success', 'Pembayaran via ' . payment_method_label((string) $order['metode_pembayaran']) . ' untuk pesanan ' . $order['kode_pesanan'] . ' berhasil dikonfirmasi (Lunas).');
     }
 
     public function cancel(int $id)

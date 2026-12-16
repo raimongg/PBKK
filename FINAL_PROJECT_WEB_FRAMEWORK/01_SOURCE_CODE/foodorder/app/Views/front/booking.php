@@ -11,6 +11,60 @@
   </a>
 </div>
 
+<?php if (! empty($activeBooking) && $activeBooking['status_booking'] !== 'dibatalkan'): ?>
+  <div class="fo-surface p-4 mb-4 border border-success" id="activeBookingPaymentCard">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="fo-mono fw-bold text-dark"><?= esc($activeBooking['kode_booking']) ?></span>
+          <?= payment_status_badge((string) ($activeBooking['status_dp'] ?? 'belum_bayar')) ?>
+        </div>
+        <div class="small text-muted">
+          DP Booking <?= esc(booking_area_label($activeBooking['area_tempat'])) ?> sebesar
+          <strong class="fo-mono text-brand"><?= format_rupiah($activeBooking['dp_nominal'] ?? 0) ?></strong>
+          via <strong><?= esc(payment_method_label((string) ($activeBooking['metode_dp'] ?? 'qris'))) ?></strong>
+        </div>
+      </div>
+
+      <?php if (($activeBooking['status_dp'] ?? 'belum_bayar') !== 'lunas'): ?>
+        <div class="d-flex flex-wrap gap-2">
+          <?php if (! empty($midtransConfigured) || ! empty($paymentDemoMode)): ?>
+            <button type="button"
+                    class="btn btn-brand btn-sm"
+                    data-midtrans-pay="booking"
+                    data-target-id="<?= (int) $activeBooking['id'] ?>"
+                    data-auto-pay="<?= ((int) ($autoPayBookingId ?? 0) === (int) $activeBooking['id']) ? '1' : '0' ?>">
+              <i class="ti ti-qrcode"></i><span>Bayar DP Sekarang</span>
+            </button>
+            <?php if (! empty($midtransConfigured)): ?>
+              <button type="button"
+                      class="btn btn-outline-brand btn-sm"
+                      data-midtrans-check="booking"
+                      data-target-id="<?= (int) $activeBooking['id'] ?>">
+                <i class="ti ti-refresh"></i><span>Cek Status DP</span>
+              </button>
+            <?php endif; ?>
+          <?php else: ?>
+            <span class="small text-warning fw-semibold">
+              <i class="ti ti-alert-triangle me-1"></i>Isi Midtrans Server/Client Key di <code>.env</code> untuk memunculkan popup pembayaran.
+            </span>
+          <?php endif; ?>
+        </div>
+      <?php endif; ?>
+    </div>
+    <?php if (! empty($paymentDemoMode) && ($activeBooking['status_dp'] ?? 'belum_bayar') !== 'lunas'): ?>
+      <div class="small text-muted mt-2">
+        <i class="ti ti-sparkles text-brand me-1"></i>Mode Payment Gateway Demo: klik <strong>Bayar DP Sekarang</strong> untuk menampilkan QRIS, Virtual Account Bank, atau E-Wallet.
+      </div>
+    <?php elseif (! empty($midtransConfigured) && ! empty($midtransSandbox) && ($activeBooking['status_dp'] ?? 'belum_bayar') !== 'lunas'): ?>
+      <div class="small text-muted mt-2">
+        <i class="ti ti-flask text-brand me-1"></i>Mode Sandbox: uji pembayaran melalui
+        <a href="https://simulator.sandbox.midtrans.com/" target="_blank" rel="noopener" class="text-brand fw-semibold">Midtrans Payment Simulator</a>, lalu klik <strong>Cek Status DP</strong>.
+      </div>
+    <?php endif; ?>
+  </div>
+<?php endif; ?>
+
 <div class="row g-4">
   <!-- Form Reservasi -->
   <div class="col-lg-7">
@@ -129,7 +183,7 @@
 
     <div class="fo-surface p-4">
       <h2 class="h6 fw-bold mb-3">Riwayat Booking Saya</h2>
-      <?php if (! session()->get('isLoggedIn')): ?>
+      <?php if (empty($myBookings) && ! session()->get('isLoggedIn')): ?>
         <p class="small text-muted mb-3">Masuk dengan akun Customer Anda untuk memantau status reservasi dan nomor meja secara otomatis.</p>
         <a href="<?= site_url('login') ?>" class="btn btn-sm btn-outline-brand">Masuk Akun</a>
       <?php elseif (empty($myBookings)): ?>
@@ -137,6 +191,10 @@
       <?php else: ?>
         <div class="d-flex flex-column gap-3">
           <?php foreach ($myBookings as $bk): ?>
+            <?php
+              $bkPaid      = ($bk['status_dp'] ?? 'belum_bayar') === 'lunas';
+              $bkCancelled = $bk['status_booking'] === 'dibatalkan';
+            ?>
             <div class="p-3 rounded border bg-light">
               <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                 <div>
@@ -157,16 +215,38 @@
               </div>
 
               <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
-                <span class="text-muted">DP: <strong class="fo-mono text-dark"><?= format_rupiah($bk['dp_nominal'] ?? 0) ?></strong> (<?= esc(payment_method_label((string) ($bk['metode_dp'] ?? 'qris'))) ?>)</span>
+                <span class="text-muted">
+                  DP: <strong class="fo-mono text-dark"><?= format_rupiah($bk['dp_nominal'] ?? 0) ?></strong>
+                  (<?= esc(! empty($bk['payment_type']) ? midtrans_channel_label($bk['payment_type']) : payment_method_label((string) ($bk['metode_dp'] ?? 'qris'))) ?>)
+                </span>
                 <?= payment_status_badge((string) ($bk['status_dp'] ?? 'belum_bayar')) ?>
               </div>
 
-              <?php if ($bk['status_booking'] === 'menunggu'): ?>
-                <form action="<?= site_url('booking/' . $bk['id'] . '/cancel') ?>" method="post" data-confirm="Batalkan reservasi ini?">
-                  <?= csrf_field() ?>
-                  <button type="submit" class="btn btn-sm btn-outline-danger">Batalkan Booking</button>
-                </form>
-              <?php endif; ?>
+              <div class="d-flex flex-wrap gap-2 align-items-center">
+                <?php if (! $bkPaid && ! $bkCancelled && (! empty($midtransConfigured) || ! empty($paymentDemoMode))): ?>
+                  <button type="button"
+                          class="btn btn-sm btn-brand"
+                          data-midtrans-pay="booking"
+                          data-target-id="<?= (int) $bk['id'] ?>">
+                    <i class="ti ti-qrcode"></i><span>Bayar DP</span>
+                  </button>
+                  <?php if (! empty($midtransConfigured)): ?>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-brand"
+                            data-midtrans-check="booking"
+                            data-target-id="<?= (int) $bk['id'] ?>">
+                      <i class="ti ti-refresh"></i><span>Cek Status</span>
+                    </button>
+                  <?php endif; ?>
+                <?php endif; ?>
+
+                <?php if ($bk['status_booking'] === 'menunggu' && session()->get('isLoggedIn')): ?>
+                  <form action="<?= site_url('booking/' . $bk['id'] . '/cancel') ?>" method="post" data-confirm="Batalkan reservasi ini?">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Batalkan Booking</button>
+                  </form>
+                <?php endif; ?>
+              </div>
             </div>
           <?php endforeach; ?>
         </div>
@@ -174,4 +254,15 @@
     </div>
   </div>
 </div>
+<?php if (! empty($paymentDemoMode)): ?>
+  <?= view('partials/payment_demo_modal') ?>
+<?php endif; ?>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<?php if (! empty($midtransConfigured)): ?>
+  <script src="<?= esc($midtransSnapJsUrl) ?>" data-client-key="<?= esc($midtransClientKey) ?>"></script>
+<?php elseif (! empty($paymentDemoMode)): ?>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<?php endif; ?>
 <?= $this->endSection() ?>

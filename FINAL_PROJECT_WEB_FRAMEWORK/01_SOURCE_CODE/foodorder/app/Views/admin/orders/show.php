@@ -73,8 +73,19 @@
         <div class="col-sm-6"><strong>Email:</strong> <?= esc($order['customer_email']) ?></div>
         <div class="col-sm-6"><strong>No. HP:</strong> <span class="fo-mono"><?= esc($order['customer_hp'] ?: '-') ?></span></div>
         <div class="col-sm-6"><strong>Tipe Pesanan:</strong> <?= esc(order_type_label($order['tipe_pesanan'])) ?></div>
-        <div class="col-sm-6"><strong>Metode Bayar:</strong> <?= esc(payment_method_label($order['metode_pembayaran'])) ?></div>
+        <div class="col-sm-6">
+          <strong>Metode Bayar:</strong> <?= esc(payment_method_label($order['metode_pembayaran'])) ?>
+          <?php if (! empty($order['payment_type'])): ?>
+            <span class="text-muted">(<?= esc(midtrans_channel_label($order['payment_type'])) ?>)</span>
+          <?php endif; ?>
+        </div>
         <div class="col-sm-6"><strong>Petugas:</strong> <?= esc($order['handler_nama'] ?: '-') ?></div>
+        <?php if (! empty($order['midtrans_order_id'])): ?>
+          <div class="col-sm-6"><strong>Ref Midtrans:</strong> <span class="fo-mono"><?= esc($order['midtrans_order_id']) ?></span></div>
+        <?php endif; ?>
+        <?php if (! empty($order['paid_at'])): ?>
+          <div class="col-sm-6"><strong>Waktu Lunas:</strong> <span class="fo-mono"><?= date('d M Y, H:i', strtotime((string) $order['paid_at'])) ?></span></div>
+        <?php endif; ?>
         <?php if (! empty($order['nomor_meja'])): ?>
           <div class="col-12"><strong>Nomor Meja:</strong> <?= esc($order['nomor_meja']) ?></div>
         <?php endif; ?>
