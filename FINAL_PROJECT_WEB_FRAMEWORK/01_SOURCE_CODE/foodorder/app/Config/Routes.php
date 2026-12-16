@@ -47,6 +47,8 @@ $routes->group('', ['filter' => ['auth', 'role:customer']], static function (Rou
 
     $routes->get('orders', 'OrderController::history');
     $routes->get('orders/(:num)', 'OrderController::show/$1');
+    $routes->get('orders/(:num)/payment', 'OrderController::payment/$1');
+    $routes->post('orders/(:num)/confirm-payment', 'OrderController::confirmPayment/$1');
     $routes->post('orders/(:num)/cancel', 'OrderController::cancel/$1');
     $routes->post('orders/(:num)/reorder', 'OrderController::reorder/$1');
 });

@@ -212,8 +212,8 @@ class OrderController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.');
         }
 
-        return redirect()->to('/orders/' . $orderId)
-            ->with('success', 'Pesanan ' . $kodePesanan . ' berhasil dibuat! Pantau estimasi dan status pesanan Anda.');
+        return redirect()->to('/orders/' . $orderId . '/payment')
+            ->with('success', 'Pesanan ' . $kodePesanan . ' berhasil dibuat! Silakan selesaikan pembayaran sesuai metode yang dipilih.');
     }
 
     public function history(): string
@@ -266,6 +266,56 @@ class OrderController extends BaseController
             'items'           => $items,
             'reviewedMenuIds' => $reviewedMenuIds,
         ]);
+    }
+
+    public function payment(int $id)
+    {
+        $userId     = (int) session()->get('user_id');
+        $orderModel = new OrderModel();
+        $order      = $orderModel->findDetail($id);
+
+        if (! $order || (int) $order['user_id'] !== $userId) {
+            return redirect()->to('/orders')->with('error', 'Pesanan tidak ditemukan.');
+        }
+
+        if ($order['status_pesanan'] === 'dibatalkan') {
+            return redirect()->to('/orders/' . $id)->with('error', 'Pesanan ini telah dibatalkan.');
+        }
+
+        $items = (new OrderItemModel())->getByOrderId($id);
+
+        return view('front/payment', [
+            'title' => 'Pembayaran ' . $order['kode_pesanan'] . ' - ManganRek (FOODORDER)',
+            'order' => $order,
+            'items' => $items,
+        ]);
+    }
+
+    public function confirmPayment(int $id)
+    {
+        $userId     = (int) session()->get('user_id');
+        $orderModel = new OrderModel();
+        $order      = $orderModel->where('id', $id)->where('user_id', $userId)->first();
+
+        if (! $order) {
+            return redirect()->to('/orders')->with('error', 'Pesanan tidak ditemukan.');
+        }
+
+        if ($order['status_pesanan'] === 'dibatalkan') {
+            return redirect()->to('/orders/' . $id)->with('error', 'Pesanan sudah dibatalkan.');
+        }
+
+        if ($order['metode_pembayaran'] === 'tunai') {
+            return redirect()->to('/orders/' . $id)
+                ->with('success', 'Pembayaran tunai akan diverifikasi langsung oleh kasir/kurir ManganRek.');
+        }
+
+        if ($order['status_pembayaran'] !== 'lunas') {
+            $orderModel->update($id, ['status_pembayaran' => 'lunas']);
+        }
+
+        return redirect()->to('/orders/' . $id)
+            ->with('success', 'Pembayaran via ' . payment_method_label((string) $order['metode_pembayaran']) . ' untuk pesanan ' . $order['kode_pesanan'] . ' berhasil dikonfirmasi (Lunas).');
     }
 
     public function cancel(int $id)

@@ -439,4 +439,42 @@ final class FoodOrderTest extends CIUnitTestCase
         $this->assertSame('VIP 01', $confirmed['nomor_meja']);
         $this->assertSame(2, (int) $confirmed['handled_by']);
     }
+
+    public function testCheckoutRedirectsToMethodSpecificPaymentPage(): void
+    {
+        $orderModel = new OrderModel();
+
+        // 1. Checkout dengan metode QRIS -> redirect ke /orders/{id}/payment menampilkan QRIS ManganRek
+        $this->postWithCsrf('/cart/add', ['menu_id' => 1, 'qty' => 1], $this->customerSession())->assertRedirect();
+        $resQris = $this->postWithCsrf('/checkout', [
+            'tipe_pesanan'      => 'dine_in',
+            'nomor_meja'        => 'Meja 03',
+            'metode_pembayaran' => 'qris',
+        ], $this->customerSession());
+
+        $qrisOrder = $orderModel->orderBy('id', 'DESC')->first();
+        $resQris->assertRedirectTo('/orders/' . $qrisOrder['id'] . '/payment');
+
+        $payPageQris = $this->withSession($this->customerSession())->get('/orders/' . $qrisOrder['id'] . '/payment');
+        $payPageQris->assertOK();
+        $payPageQris->assertSee('QRIS ManganRek');
+
+        // Konfirmasi pembayaran QRIS -> status menjadi lunas
+        $this->postWithCsrf('/orders/' . $qrisOrder['id'] . '/confirm-payment', [], $this->customerSession())
+            ->assertRedirectTo('/orders/' . $qrisOrder['id']);
+        $this->assertSame('lunas', $orderModel->find($qrisOrder['id'])['status_pembayaran']);
+
+        // 2. Checkout dengan metode Transfer Bank -> menampilkan rekening BCA & Mandiri
+        $this->postWithCsrf('/cart/add', ['menu_id' => 3, 'qty' => 1], $this->customerSession())->assertRedirect();
+        $this->postWithCsrf('/checkout', [
+            'tipe_pesanan'      => 'take_away',
+            'metode_pembayaran' => 'transfer',
+        ], $this->customerSession())->assertRedirect();
+
+        $tfOrder = $orderModel->orderBy('id', 'DESC')->first();
+        $payPageTf = $this->withSession($this->customerSession())->get('/orders/' . $tfOrder['id'] . '/payment');
+        $payPageTf->assertOK();
+        $payPageTf->assertSee('Bank BCA');
+        $payPageTf->assertSee('Bank Mandiri');
+    }
 }

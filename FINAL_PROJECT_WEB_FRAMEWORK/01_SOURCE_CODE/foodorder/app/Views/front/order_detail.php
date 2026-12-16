@@ -9,6 +9,11 @@
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <?= payment_status_badge($order['status_pembayaran']) ?>
     <?= order_status_badge($order['status_pesanan']) ?>
+    <?php if ($order['status_pembayaran'] === 'belum_bayar' && $order['status_pesanan'] !== 'dibatalkan'): ?>
+      <a href="<?= site_url('orders/' . $order['id'] . '/payment') ?>" class="btn btn-sm btn-outline-brand">
+        <i class="ti ti-credit-card"></i><span>Instruksi Pembayaran</span>
+      </a>
+    <?php endif; ?>
     <form action="<?= site_url('orders/' . $order['id'] . '/reorder') ?>" method="post">
       <?= csrf_field() ?>
       <button type="submit" class="btn btn-sm btn-brand">

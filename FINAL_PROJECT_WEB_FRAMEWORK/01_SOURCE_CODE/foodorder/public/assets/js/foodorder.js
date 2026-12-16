@@ -827,4 +827,90 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     });
   }
+
+  // -------------------------------------------------------------------------
+  // 10. Halaman Pembayaran: Copy Nominal/Rekening, QRIS Canvas, E-Wallet, Timer
+  // -------------------------------------------------------------------------
+  document.querySelectorAll('[data-copy-text]').forEach((btn) => {
+    btn.addEventListener('click', function () {
+      const val = btn.getAttribute('data-copy-text') || '';
+      const label = btn.getAttribute('data-copy-label') || 'Teks';
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(val).catch(() => {});
+      }
+      window.foToast(label + ' disalin: ' + val, 'success');
+    });
+  });
+
+  document.querySelectorAll('[data-ewallet-provider]').forEach((btn) => {
+    btn.addEventListener('click', function () {
+      const provider = btn.getAttribute('data-ewallet-provider') || 'GoPay';
+      document.querySelectorAll('[data-ewallet-provider]').forEach((b) => b.classList.toggle('active', b === btn));
+      const lbl = document.getElementById('ewalletProviderLabel');
+      const step = document.getElementById('ewalletStepApp');
+      if (lbl) lbl.textContent = provider;
+      if (step) step.textContent = provider;
+    });
+  });
+
+  const qrisCanvas = document.getElementById('qrisCanvas');
+  if (qrisCanvas && qrisCanvas.getContext) {
+    const ctx = qrisCanvas.getContext('2d');
+    const seedStr = qrisCanvas.getAttribute('data-qr-seed') || 'MANGANREK';
+    const size = 25;
+    const cell = Math.floor(qrisCanvas.width / size);
+    let hash = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      hash ^= seedStr.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, qrisCanvas.width, qrisCanvas.height);
+    ctx.fillStyle = '#141a16';
+
+    const drawFinder = (ox, oy) => {
+      for (let r = 0; r < 7; r++) {
+        for (let c = 0; c < 7; c++) {
+          const border = r === 0 || r === 6 || c === 0 || c === 6;
+          const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+          if (border || center) {
+            ctx.fillRect((ox + c) * cell, (oy + r) * cell, cell, cell);
+          }
+        }
+      }
+    };
+
+    drawFinder(0, 0);
+    drawFinder(size - 7, 0);
+    drawFinder(0, size - 7);
+
+    let state = hash >>> 0;
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const inFinder =
+          (r < 8 && c < 8) ||
+          (r < 8 && c >= size - 8) ||
+          (r >= size - 8 && c < 8);
+        if (inFinder) continue;
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        if ((state & 1) === 1) {
+          ctx.fillRect(c * cell, r * cell, cell, cell);
+        }
+      }
+    }
+  }
+
+  const countdownEl = document.getElementById('paymentCountdown');
+  if (countdownEl) {
+    let remaining = Number(countdownEl.getAttribute('data-minutes') || 15) * 60;
+    const tick = () => {
+      const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const s = String(remaining % 60).padStart(2, '0');
+      countdownEl.textContent = m + ':' + s;
+      if (remaining > 0) remaining -= 1;
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
 });
