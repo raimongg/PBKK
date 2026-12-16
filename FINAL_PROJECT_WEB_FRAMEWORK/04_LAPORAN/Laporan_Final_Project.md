@@ -1,7 +1,6 @@
 ﻿# LAPORAN FINAL PROJECT WEB FRAMEWORK
 ## ManganRek (FOODORDER) - Aplikasi Pemesanan Makanan Online & Booking Tempat Berbasis CodeIgniter 4
 
-> **Catatan:** Silakan sesuaikan identitas di bawah ini (Nama, NIM, Kelas, Dosen Pengampu, dan Institusi) sebelum pengumpulan akhir.
 
 - **Tema Aplikasi**: ManganRek (FOODORDER) - Aplikasi Pemesanan Makanan Online & Reservasi Meja
 - **Mata Kuliah**: PBKK
